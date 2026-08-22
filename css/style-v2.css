@@ -16,6 +16,16 @@
   --color-accent-500: #c67139;
   --color-accent-700: #8f4a20;
   --color-accent-900: #5c2f14;
+  /* Terrakotta som BÆRER TEKST må være det mørke trinnet, ikke 500. #fdf6ec på
+     accent-500 gir 3,36:1 og faller under WCAG AA (4,5:1 for brødtekst i denne
+     størrelsen). Fargen kan ikke reddes fra tekstsiden: selv nesten svart tekst
+     når bare 3,87:1 på accent-500, så det er FLATEN som må mørkne. accent-700
+     gir 6,18:1 med samme kremtekst.
+     Egen token og ikke bare et bytte på stedet — da finnes det ett sted å slå
+     opp «terrakotta under lys tekst», og neste knapp arver kravet i stedet for
+     å innføre 500-en på nytt. accent-500 er fortsatt brand-fargen overalt den
+     bare er DEKOR: framdriftsprikker, favorittramme, stjerne, skyverens spor. */
+  --color-accent-solid: #8f4a20;
 
   --color-accent-2: #7a8a5e;       /* salvie */
   --color-accent-2-100: #e7ecdd;
@@ -264,7 +274,7 @@ input[type=range] { accent-color: var(--color-accent); }
   background: #fff; cursor: pointer; font: inherit; font-weight: 700;
   min-height: 44px; padding: 10px 18px; color: var(--color-text);
 }
-.btn-primary { background: var(--color-accent-500); color: #fdf6ec; border-color: transparent; font-weight: 800; }
+.btn-primary { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; font-weight: 800; }
 .btn-sage { background: var(--color-accent-2-500); color: #f7f4ec; border-color: transparent; }
 .btn-full { width: 100%; }
 .btn-ghost { background: none; border: none; color: var(--color-accent-700); font-weight: 800; padding: 8px 0; min-height: 44px; }
@@ -526,7 +536,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
   background: #fff; font: inherit; font-weight: 800; font-size: .84rem; cursor: pointer;
   color: var(--color-neutral-700); font-variant-numeric: tabular-nums;
 }
-.piller button.paa { background: var(--color-accent-500); color: #fdf6ec; border-color: transparent; }
+.piller button.paa { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; }
 
 /* Korthode med høyre-verdi */
 .kort-hode { display: flex; align-items: baseline; gap: 8px; }
@@ -568,7 +578,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 /* Tid: Ferdig/Start-veksler + stepper */
 .toggle2 { display: flex; background: var(--color-neutral-100); border-radius: 999px; padding: 4px; gap: 4px; }
 .toggle2 button { flex: 1; min-height: 44px; border: none; border-radius: 999px; background: none; font: inherit; font-weight: 800; cursor: pointer; color: var(--color-neutral-600); }
-.toggle2 button.paa { background: var(--color-accent-500); color: #fdf6ec; }
+.toggle2 button.paa { background: var(--color-accent-solid); color: #fdf6ec; }
 .tidstepper { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .tidstepper .midt { flex: 1; text-align: center; }
 .tidstepper .kl { font-family: var(--font-heading); font-size: 1.7rem; line-height: 1; }
@@ -587,7 +597,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .tid-merke { grid-column: 1; align-self: center; justify-self: start;
   font-size: .6rem; font-weight: 800; letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
 .tid-merke.start { background: var(--color-accent-2-100); color: var(--color-accent-2-700); }
-.tid-merke.ferdig { background: var(--color-accent-500); color: #fdf6ec; }
+.tid-merke.ferdig { background: var(--color-accent-solid); color: #fdf6ec; }
 .tid-dag { font-weight: 800; font-size: .9rem; white-space: nowrap; }
 .tid-dato { font-weight: 600; font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tid-kl { font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
