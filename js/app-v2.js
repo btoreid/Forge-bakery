@@ -79,6 +79,12 @@ function erFabrikkOppskrift(s) {
   return FABRIKK_FELT.every(k => JSON.stringify(s[k]) === JSON.stringify(STANDARD[k]));
 }
 
+/* sti → data-URL for denne økten. Deklareres HER og ikke nede ved bildekoden:
+   `last()` slipper opplastede bilder ned i dette minnet, og `let S = last()`
+   kjører paa linja under — en const lenger nede i fila ville staatt i sin
+   temporale doedsone og kastet ReferenceError foer appen rakk aa starte. */
+const _bildeMinne = {};
+
 let S = last();
 
 function nyStandard() {
@@ -152,6 +158,21 @@ function last() {
       if (!s.heveplan.length) s.heveplan = null;
     }
   }
+  /* Etterslepet fra foer bildene ble sluppet ved opplasting: en post kan ha
+     BAADE sti og data. Da er base64-en allerede trygt i boetta, men den ble
+     likevel skrevet til localStorage paa nytt ved hvert eneste trykk — og for
+     den som har bakt en stund er det nettopp dette som fylte kvoten. Uten
+     denne linja ville synkBilder() aldri rydde dem: den ser bare paa bilder
+     som ENNAA ikke har sti. Data flyttes til oektminnet, saa bildene vises
+     uten et eneste nettkall i oekta de ryddes.
+     Bare naar sti finnes — et bilde uten sti er ikke lastet opp, og er da den
+     eneste kopien som finnes. */
+  alleBilder(s).forEach(({ b }) => {
+    if (b && b.sti && typeof b.data === "string" && b.data.slice(0, 5) === "data:") {
+      _bildeMinne[b.sti] = b.data;
+      delete b.data;
+    }
+  });
   return s;
 }
 /* Rent VISNINGSTILstand — hvilken skjerm du står på, hvilke utfellinger som er
@@ -4222,7 +4243,6 @@ function tegnBildeVelger() {
    øktens nedlastingsminne, ellers en nøytral plassholder mens fila hentes fra
    bøtta i bakgrunnen. Nedlastet innhold holdes i MINNET, ikke i localStorage:
    kvoten på 5 MB skal ikke spises av kopier som alltid kan hentes på nytt. */
-const _bildeMinne = {};        // sti → data-URL for denne økten
 const _bildeHenter = {};       // sti → true mens nedlastingen pågår
 const BILDE_VENTER = 'data:image/svg+xml,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#ede3d3"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="#c9b99f" stroke-width="1.4"/><path d="M8 8.5l1.6-2h4.8l1.6 2" fill="none" stroke="#c9b99f" stroke-width="1.4" stroke-linecap="round"/></svg>');
@@ -4269,6 +4289,17 @@ async function synkBilder() {
       const res = await Sky.lastOppBilde(sti, dataTilBlob(b.data));
       if (res && res.feil) return;
       b.sti = sti;
+      /* Base64-en SLIPPES naar boetta har den. Den ble liggende i tilstanden for
+         alltid, og siden lagre() serialiserer hele S ved hvert eneste trykk, ble
+         hvert bilde skrevet til localStorage paa nytt for hver beroering: ~60 kB
+         per bilde, ganget med alt man har tatt, ganget med hvert tapp. Det er
+         baade treigheten paa Logg og grunnen til at kvoten til slutt gikk full
+         (_lagringFull). tilSky() strippet allerede skyraden — den lokale
+         skrivingen var den ene veien som ikke gjorde det.
+         Bildet flyttes til oektminnet, ikke bort: bildeSrc() leser _bildeMinne
+         naar data mangler, saa visningen ikke blafrer mens skykopien overtar. */
+      _bildeMinne[sti] = b.data;
+      delete b.data;
       if (post) post.endret = Date.now();
     }
   } finally {
