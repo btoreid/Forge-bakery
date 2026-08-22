@@ -3495,7 +3495,7 @@ function stegKort(steg, status, ctx) {
         h('div', { class: 'hovedtall' }, steg.hoved),
         steg.hovedNote ? h('div', { class: 'hovednote' }, steg.hovedNote) : null),
       steg.sideV ? h('div', { style: 'text-align:right' },
-        h('div', { style: 'font-size:.64rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-500);text-transform:uppercase' }, steg.sideK || ''),
+        h('div', { style: 'font-size:.64rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase' }, steg.sideK || ''),
         h('div', { style: 'font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums' }, steg.sideV)) : null));
   }
   /* Ingrediens-sjekklista — bare på det AKTIVE steget (status satt). Hver rad
@@ -3715,7 +3715,7 @@ function tegnLogg(r) {
     h('span', { style: 'flex:1' },
       h('span', { class: 'tittel', style: 'font-size:.95rem' }, 'Loggfør baket du holder på med'),
       h('span', { class: 'undertittel' }, 'Skjemaet er siste steg i Prosess — der du er når brødet kommer ut av ovnen.')),
-    h('span', { style: 'color:var(--color-neutral-400)' }, '›')));
+    h('span', { class: 'rad-pil' }, '›')));
 
   if (!S.loggListe.length) {
     wrap.appendChild(h('div', { class: 'tomkort', style: 'margin-top:12px' },
@@ -4456,7 +4456,7 @@ function tegnOppslag(r) {
   ];
   punkter.forEach(([id, tit, und]) => wrap.appendChild(h('button', { class: 'valgkort', onClick: () => { S.oppslag = id; S.oppslagSok = ''; oppdater(); } },
     h('span', { style: 'flex:1' }, h('span', { class: 'tittel', style: 'font-size:1rem' }, tit), h('span', { class: 'undertittel' }, und)),
-    h('span', { style: 'color:var(--color-neutral-400)' }, '›'))));
+    h('span', { class: 'rad-pil' }, '›'))));
   wrap.appendChild(h('div', { class: 'varsel', style: 'margin-top:12px' },
     'Fagstoffet ligger her, ikke i veien for bakingen. Der et valg har en konsekvens, står forklaringen som ⓘ rett ved valget — ikke som en lenke hit.'));
   wrap.appendChild(tegnAppVersjon());

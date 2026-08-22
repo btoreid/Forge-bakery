@@ -43,7 +43,14 @@
   --color-neutral-300: #d4c4a8;
   --color-neutral-400: #b6a488;
   --color-neutral-500: #96856c;
-  --color-neutral-600: #77694f;    /* dempet tekst */
+  /* Dempet tekst. Var #77694f, som er stilt inn mot HVITT (5,36:1) — men den
+     brukes nesten aldri på hvitt: den står på valgte kort (accent-100), i
+     infobokser og vekslere (neutral-100) og i salviepanelene (accent-2-100).
+     På alle tre landet den på 4,34–4,45 og falt under AA. Verifisert i ekte
+     Chromium, ikke regnet ut fra kilden — det var nettopp DISSE flatene
+     kildelesing ikke fant. #6f6249 klarer 4,83 på den verste av dem og er
+     fortsatt 9,5x lysere enn brødteksten, så skillet dempet/primær står. */
+  --color-neutral-600: #6f6249;    /* dempet tekst */
   --color-neutral-700: #574c39;
   --color-neutral-800: #3c3427;
 
@@ -194,7 +201,10 @@ input[type=range] { accent-color: var(--color-accent); }
 }
 .bunnlinje .stripe .sep { padding: 0 1px; }
 .bunnlinje .stripe b { font-weight: 800; }
-.bunnlinje .stripe .sep { color: var(--color-neutral-400); }
+/* Skilletegnet er dekor og slipper AA-kravet, men på neutral-400 lå det på
+   1,98:1 — så svakt at «3 200 g deig · 6 g gjær» rant sammen til én streng.
+   500 er fortsatt tydelig underordnet tallene, men leselig som skille. */
+.bunnlinje .stripe .sep { color: var(--color-neutral-500); }
 .bunnlinje .stripe .pil { margin-left: auto; color: var(--color-accent-700); font-size: 1.15rem; font-weight: 800; line-height: 1; transition: transform .15s; }
 .bunnlinje.open .stripe .pil { transform: rotate(180deg); }
 /* Arket får bruke nesten hele skjermen: 74vh lot en stripe stå ubrukt øverst
@@ -615,11 +625,11 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .mi-note { margin-top: 7px; font-size: .74rem; color: var(--color-neutral-600); line-height: 1.45; }
 .mi-tabell { margin-top: 8px; }
 .mi-rad { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px; font-size: .74rem; font-variant-numeric: tabular-nums; }
-.mi-rad.hode { color: var(--color-neutral-500); font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; }
+.mi-rad.hode { color: var(--color-neutral-600); font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; }
 .mi-rad.paa { background: var(--color-accent-2-100); font-weight: 700; }
 .mi-rad .mi-navn { flex: 1 1 auto; min-width: 0; }
 .mi-rad .mi-tall { flex: 0 0 auto; text-align: right; color: var(--color-neutral-700); }
-.mi-rad.hode .mi-tall { color: var(--color-neutral-500); }
+.mi-rad.hode .mi-tall { color: var(--color-neutral-600); }
 
 /* Plan-kort (Tid) */
 .plankort { display: flex; align-items: flex-start; gap: 10px; text-align: left; width: 100%; }
@@ -667,7 +677,7 @@ svg.kornsvg .s2 { fill: none; stroke: var(--kk); stroke-width: 1; stroke-linecap
 .tillegg-hake {
   flex: 0 0 28px; width: 28px; height: 28px; border-radius: 999px;
   border: 1.5px solid var(--color-neutral-300); display: grid; place-items: center;
-  font-weight: 800; font-size: 1rem; color: var(--color-neutral-500); background: #fff;
+  font-weight: 800; font-size: 1rem; color: var(--color-neutral-600); background: #fff;
 }
 .tillegg-hake.paa { background: var(--color-accent-2-500); border-color: transparent; color: #fff; }
 
@@ -925,3 +935,9 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
   .topp-timer.alarm { animation: none; background: #f4d2c6; }
   .regnskap-ark { animation: bakteppeInn .14s ease-out; }
 }
+
+/* Radpila på Logg og Oppslag. Stod som inline-stil med neutral-400 to steder:
+   2,43:1, under 3:1-kravet til ikke-tekstlige kontroller (WCAG 1.4.11), og
+   den ER navigasjonsaffordansen på raden. Egen klasse så de to stedene ikke
+   kan drifte fra hverandre igjen. */
+.rad-pil { color: var(--color-neutral-600); }
