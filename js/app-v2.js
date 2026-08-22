@@ -2256,7 +2256,7 @@ function tegnHeveplan(r) {
         h('span', { class: 'pille', style: kaldt ? 'background:var(--color-accent-2-100);color:var(--color-accent-2-700)'
           : svalt ? 'background:var(--color-neutral-200);color:var(--color-neutral-700)'
           : 'background:var(--color-accent-100);color:var(--color-accent-700)' }, kaldt ? 'kaldt' : svalt ? 'svalt' : 'varmt'),
-        h('input', { type: 'text', value: tr.navn, 'aria-label': 'Trinnnavn', style: 'flex:1;border:none;background:none;font:inherit;font-weight:700;font-size:.86rem;min-width:0', onblur: e => redigerTrinn(i, 'navn', e.target.value) }),
+        h('input', { type: 'text', value: tr.navn, 'aria-label': 'Trinnnavn', style: 'flex:1;border:none;background:none;font:inherit;font-weight:700;font-size:.86rem;min-width:0;min-height:44px', onblur: e => redigerTrinn(i, 'navn', e.target.value) }),
         trinn.length > 1 ? h('button', { class: 'info-knapp', 'aria-label': 'Fjern trinn', onClick: () => fjernTrinn(i) }, '×') : null),
       // Timer og Miljø UNDER hverandre, ikke side ved side: to felt på delt
       // bredde ble trange på 390 px, og etikettene fløt sammen med naboens tall.
@@ -2272,7 +2272,7 @@ function tegnHeveplan(r) {
         h('button', { class: Math.abs(tr.miljo - rt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', rt) }, 'Rommet ' + gradTxt(rt) + '°')),
       // Eksplisitt utbakt-toggle: styrer om emnet er formet (kjøles som ett emne,
       // uten lokk) — en modellforskjell som ikke kan avledes av temperaturen alene.
-      h('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.78rem;color:var(--color-neutral-700);cursor:pointer' },
+      h('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;min-height:44px;font-size:.78rem;color:var(--color-neutral-700);cursor:pointer' },
         h('input', { type: 'checkbox', checked: tr.utbakt ? 'checked' : null, style: 'width:20px;height:20px;accent-color:var(--color-accent-500)',
           onchange: e => redigerTrinn(i, 'utbakt', e.target.checked) }),
         'Utbakt i hevekurv (formet emne, ikke bulk i boks)'),
@@ -2296,7 +2296,7 @@ function trinnFelt(lab, val, enhet, onSet) {
     h('div', { class: 'felt-label' }, lab),
     h('div', { style: 'display:flex;align-items:center;gap:4px;margin-top:2px' },
       h('input', { type: 'text', inputmode: 'decimal', 'aria-label': lab, value: gradTxt(val),
-        style: 'width:100%;min-height:40px;text-align:center;font:inherit;font-weight:700;font-variant-numeric:tabular-nums;background:var(--color-neutral-100);border:1px solid var(--color-neutral-300);border-radius:10px', onblur: e => onSet(e.target.value) }),
+        style: 'width:100%;min-height:44px;text-align:center;font:inherit;font-weight:700;font-variant-numeric:tabular-nums;background:var(--color-neutral-100);border:1px solid var(--color-neutral-300);border-radius:10px', onblur: e => onSet(e.target.value) }),
       h('span', { style: 'font-size:.75rem;color:var(--color-neutral-600)' }, enhet)));
 }
 
