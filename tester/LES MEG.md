@@ -36,6 +36,7 @@ finnes. I dette miljøet ligger den på `/opt/pw-browsers/chromium`, og
 | `test-flytt.js` | Rota = V2, `index-v1.html` = V1, og at `index-v2.html` videresender med fragment i behold |
 | `test-pwa.js` | Manifest, ikonstørrelser, service worker, offline, snarveier |
 | `test-cache.js` | At en vanlig refresh gir ny kode uten at noe tømmes, og hva det koster i data |
+| `inspiser.js` | Leser BEREGNEDE farger fra DOM-en paa alle skjermene i tre bredder: kontrast mot AA, klippet tekst, trykkflater under 44 px, tekst under 10 px, vannrett overflyt |
 
 ## Serverne
 
