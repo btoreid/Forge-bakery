@@ -1339,7 +1339,7 @@ function tegnDeigen(r) {
          skal ingen pille lyse «10 %», for det var bare startpunktet du siden
          endret. Velger du en pille, ber du om den anbefalte blandingen for det
          trinnet, og egenblandingen viker (melOverstyr = null). */
-      h('div', { class: 'piller' }, ...trinn.map(t =>
+      h('div', { class: 'piller tett' }, ...trinn.map(t =>
         h('button', { class: (!S.melOverstyr && S.grov === t) ? 'paa' : '', onClick: () => { S.grov = t; S.melOverstyr = null; oppdater(); } }, t + ' %'))),
       h('div', { class: 'konsekvens', style: 'margin-top:12px' }, grovKonsekvens(r)));
     wrap.appendChild(boks);
@@ -2267,9 +2267,9 @@ function tegnHeveplan(r) {
       // Kortere etiketter («Kjøleskap 3,5°», ikke «Kjøleskapet 3,5 °C») og
       // nowrap: tre knapper på 390 px brakk ellers til to linjer (Bjørn 01.08).
       h('div', { class: 'piller', style: 'margin-top:6px' },
-        h('button', { class: Math.abs(tr.miljo - kjt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;white-space:nowrap;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', kjt) }, 'Kjøleskap ' + gradTxt(kjt) + '°'),
-        h('button', { class: Math.abs(tr.miljo - svt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;white-space:nowrap;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', svt) }, 'Svalt ' + gradTxt(svt) + '°'),
-        h('button', { class: Math.abs(tr.miljo - rt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;white-space:nowrap;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', rt) }, 'Rommet ' + gradTxt(rt) + '°')),
+        h('button', { class: Math.abs(tr.miljo - kjt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', kjt) }, 'Kjøleskap ' + gradTxt(kjt) + '°'),
+        h('button', { class: Math.abs(tr.miljo - svt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', svt) }, 'Svalt ' + gradTxt(svt) + '°'),
+        h('button', { class: Math.abs(tr.miljo - rt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', rt) }, 'Rommet ' + gradTxt(rt) + '°')),
       // Eksplisitt utbakt-toggle: styrer om emnet er formet (kjøles som ett emne,
       // uten lokk) — en modellforskjell som ikke kan avledes av temperaturen alene.
       h('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.78rem;color:var(--color-neutral-700);cursor:pointer' },

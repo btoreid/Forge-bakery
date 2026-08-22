@@ -540,13 +540,32 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .topp h1 { font-size: 1.22rem; }
 
 /* Segmenterte piller (grovhet) */
-.piller { display: flex; gap: 6px; margin-top: 10px; }
+/* «100 %» er den bredeste etiketten og styrer hele raden. Med gap 6 og 6 px
+   sidepadding fikk hver pille 49 px paa 390 px skjerm, mens teksten trengte
+   55,7 — saa den sjette pilla brakk til «100» over «%». Paa 320 px brakk
+   ALLE seks. Maalt i Chromium, ikke antatt.
+   Gap 5 og null sidepadding gir teksten plass helt ned til 360 px. Under det
+   er det fysisk ikke plass til seks «NN %» paa én linje i lesbar stoerrelse,
+   og da skal raden heller BRYTE mellom pillene enn inni dem: flex-wrap med
+   44 px basis legger den siste pilla paa linje to med teksten intakt. */
+.piller { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .piller button {
-  flex: 1; min-height: 44px; border-radius: 14px; border: 1px solid var(--color-neutral-300);
+  flex: 1 1 44px; min-height: 44px; border-radius: 14px; border: 1px solid var(--color-neutral-300);
   background: #fff; font: inherit; font-weight: 800; font-size: .84rem; cursor: pointer;
+  padding-left: 4px; padding-right: 4px;
+  /* white-space arves, og pillerekkene staar under forfedre som setter nowrap.
+     «Kjoeleskap 4°» ble derfor klippet paa 320 og 360 px lenge foer denne
+     runden. Pillene skal bryte som vanlig tekst; .tett slaar det av igjen. */
+  white-space: normal;
   color: var(--color-neutral-700); font-variant-numeric: tabular-nums;
 }
 .piller button.paa { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; }
+/* Tallrekka: seks korte etiketter der «100 %» styrer bredden, og de MAA staa
+   paa én linje. Egen modifikator og ikke en regel paa .piller: de andre
+   pillerekkene har lange ord — «Kjoekkenmaskin (planet)», «Ooni Halo Pro» —
+   som skal faa bryte inni pilla. Et globalt nowrap klippet dem paa alle
+   bredder; det ble proevd her og maalt bort igjen. */
+.piller.tett button { white-space: nowrap; padding-left: 0; padding-right: 0; }
 
 /* Korthode med høyre-verdi */
 .kort-hode { display: flex; align-items: baseline; gap: 8px; }
