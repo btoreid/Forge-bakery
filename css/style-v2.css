@@ -905,3 +905,23 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 .ark-avvik { display: flex; flex-direction: column; gap: 1px; font-size: .78rem; padding: 5px 0; border-bottom: 1px dotted var(--color-neutral-300); }
 .ark-avvik b { font-weight: 700; }
 .ark-avvik span { color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
+
+/* ---------- Redusert bevegelse ----------
+   Alarmen pulser i det uendelige. Med `prefers-reduced-motion` staar den
+   stille i stedet, paa det MOERKESTE trinnet i pulsen, saa tilstanden er like
+   tydelig som foer — bare ubevegelig. Alarmen roper fortsatt gjennom lyd,
+   vibrasjon og systemvarsel; pulsen er den ene kanalen som kan gjoere folk
+   kvalme, og den eneste vi tar bort.
+
+   Arket toner inn i stedet for aa skyves opp. Ikke `animation: none`: det er
+   RETNINGEN (100 % translate nedenfra) som trigger vestibulaert, mens selve
+   tilstandsskiftet fortsatt maa vaere synlig — et ark som bare klipper paa
+   plass leses som en feiltegning. Toningen beholder «noe kom til».
+
+   Ingen global `* { animation: .01ms }`: bakteppene toner allerede, og
+   :active-nedtrykket paa et bilde er svar paa en finger som staar paa
+   skjermen, ikke bevegelse appen starter selv. */
+@media (prefers-reduced-motion: reduce) {
+  .topp-timer.alarm { animation: none; background: #f4d2c6; }
+  .regnskap-ark { animation: bakteppeInn .14s ease-out; }
+}
