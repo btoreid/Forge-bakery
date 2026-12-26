@@ -22,9 +22,19 @@ jobs:
           project_id: forge-bakery
           workload_identity_provider: projects/539437906249/locations/global/workloadIdentityPools/github/providers/forge-bakery
           service_account: github-deploy@forge-bakery.iam.gserviceaccount.com
-      - run: npx --yes firebase-tools@14 deploy --only firestore:rules,storage,hosting --project forge-bakery --non-interactive
       - uses: google-github-actions/setup-gcloud@v2
+      - name: Stopp hvis kostnadsvakten har stengt appen
+        # Vakten legger ut regler med ordet «kostnadsvakt» når månedens grense er nådd. En utlegging ville åpnet appen igjen.
+        run: |
+          set -euo pipefail
+          T=$(gcloud auth print-access-token)
+          api() { curl -sS -H "Authorization: Bearer $T" "https://firebaserules.googleapis.com/v1/$1"; }
+          R=$(api projects/forge-bakery/releases/cloud.firestore | jq -r '.rulesetName // empty')
+          if [ -n "$R" ] && api "$R" | grep -qi kostnadsvakt; then echo "::error::Kostnadsvakten har stengt appen. Opphev stoppen før ny utlegging."; exit 1; fi
+      - run: npx --yes firebase-tools@14.27.0 deploy --only firestore:rules,storage,hosting --project forge-bakery --non-interactive
       - name: "Bildelageret: hvem som kan hente, og 30 dagers angrefrist på slettede filer"
         run: >
           gcloud storage buckets update gs://forge-bakery.firebasestorage.app
           --cors-file=verktoy/lager-cors.json --versioning --lifecycle-file=verktoy/lager-livslop.json
+      - name: Riktig versjon ligger ute
+        run: for i in 1 2 3 4 5 6; do curl -fsS "https://forge-bakery.web.app/js/config.js?$i$RANDOM" | cmp - dist/js/config.js && exit 0; sleep 5; done; exit 1
