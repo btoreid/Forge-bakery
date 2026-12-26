@@ -13,7 +13,8 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 knappen man trykket på, kunne hoppe til naboen. Nå står valgene i én spalte og forklaringen i den
 neste (`valgOgForklaring`). **Alle skjermer:** ble innholdet kortere mens siden var rullet ned, hoppet
 alt nedover. `renderInner` legger nå tom plass nederst (`.rulleluft`), og den forsvinner når man ruller opp.
-Test: `test-pc.js` trykker på alle valgene i fem bredder.
+**Windows:** rullefeltene tar plass der, så siden hoppet 15 px når tidslinja fikk et steg til. Plassen
+holdes nå av hele tiden (`scrollbar-gutter`, og `overflow-x: scroll` på tidslinja). Test: `test-pc.js` trykker på alle valgene i fem bredder, med rullefelt som i Windows.
 
 ---
 

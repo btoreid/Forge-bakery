@@ -185,7 +185,7 @@ input[type=range] { accent-color: var(--color-accent); }
    internt i stedet for å dytte rammen større. -webkit-overflow-scrolling for
    myk treghetsscroll på iOS. */
 .innhold {
-  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px 8px;
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; -webkit-overflow-scrolling: touch; padding: 16px 16px 8px;
   /* `contain` isolerer omtegningen til innholdsfeltet. Uten den må nettleseren
      regne om hele rammen hver gang skjermen bygges på nytt (replaceChildren),
      og på mobil-GPU synes det som et blink. `overscroll-behavior` stopper at
@@ -1184,7 +1184,12 @@ body:has(> .side) { background: #f5ead8; }
   .innhold.lesing > div > button { justify-self: start; }
 
   /* Tidslinja. Alt på aksen plasseres med venstre og bredde fra tidsakse(). */
-  #tidslinje { grid-area: linje; overflow-x: auto; overflow-y: hidden; background: #fff; border-bottom: 1px solid var(--color-kant-svak); padding: 10px 24px 12px; }
+  /* I Windows tar rullefeltene plass. Plassen holdes av hele tiden, ellers flytter
+     alt seg når et felt dukker opp eller forsvinner etter et trykk. */
+  .bunnlinje.sidefelt { scrollbar-gutter: stable; }
+  .innhold, .bunnmeny, .bunnlinje.sidefelt, #tidslinje { scrollbar-width: thin; scrollbar-color: var(--color-kant) transparent; }
+  .bunnmeny { overflow-x: hidden; }
+  #tidslinje { grid-area: linje; overflow-x: scroll; overflow-y: hidden; background: #fff; border-bottom: 1px solid var(--color-kant-svak); padding: 10px 24px 12px; }
   .tl-akse { --tl-min: 6.7rem; position: relative; min-width: calc(var(--tl-antall) * var(--tl-min)); }
   .tl-dager, .tl-deler { position: relative; height: 1.9rem; }
   .tl-dag, .tl-del, .tl-steg li { position: absolute; top: 0; }

@@ -7,7 +7,7 @@ let feil = 0;
 const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ') + navn + (v || mer == null ? '' : ' — ' + JSON.stringify(mer))); };
 
 (async () => {
-  const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium' });
+  const b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium' });
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   const jsFeil = []; p.on('pageerror', e => jsFeil.push(e.message));
   await p.addInitScript(() => { window.__FB_TEST_INGEN_PORT = true; });
@@ -54,7 +54,8 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
           for (let k = 0; ; k++) {
             Object.assign(S, start, { skjerm: 'tid' }); __FB.oppdater(); S.skjerm = id; __FB.oppdater(); inn.scrollTop = rull;
             const e = inn.querySelectorAll('.valgkort, .piller button')[k]; if (!e) break;
-            const f = e.getBoundingClientRect(), n = navn(e); e.click();
+            const topp = document.getElementById('topp'), t = topp.getBoundingClientRect().top, f = e.getBoundingClientRect(), n = navn(e); e.click();
+            if (Math.abs(topp.getBoundingClientRect().top - t) > 1) ut.push([innerWidth, id, 'hele siden']);
             const flyttet = [...inn.querySelectorAll('.valgkort, .piller button')].filter(x => navn(x) === n).map(x => { const r = x.getBoundingClientRect(); return Math.abs(r.left - f.left) + Math.abs(r.top - f.top); });
             if (!(Math.min(...flyttet) < 2)) ut.push([innerWidth, id, rull, n, flyttet]);
           }
