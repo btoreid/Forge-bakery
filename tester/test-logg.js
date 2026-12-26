@@ -348,6 +348,45 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   await page.waitForTimeout(300);
   ok('opplåsing gir Rediger tilbake', await lkort.locator('button:has-text("Rediger")').count() === 1);
 
+  console.log('— Loggen lærer kjøkkenet —');
+  const gjaer = () => page.evaluate(() => { const r = regn(window.__FB.S);
+    return { g: r.gjaerTotal, dose: r.doseProfil.dose, loft: r.loft.loft, vekt: r.totalVekt }; });
+  await page.evaluate(() => { window.__FB.S.gjaerJuster = 1; window.__FB.oppdater(); });
+  const g0 = await gjaer();
+  await tilSkjema();
+  await page.fill('input[placeholder*="Halvgrovt"]', 'Hevebak');
+  await page.click('.hev-valg button:has-text("Overhevet")');
+  await page.click('button:has-text("Lagre baket")');
+  await page.waitForTimeout(400);
+  ok('ingenting endres før brukeren sier ja', (await gjaer()).g === g0.g);
+  await page.click('button:has-text("10 % mindre gjær")');
+  await page.waitForTimeout(300);
+  const g1 = await gjaer();
+  ok('ja gir 10 % mindre gjær', Math.abs(g1.g / g0.g - 0.9) < 0.002, g1.g / g0.g);
+  ok('målet for hevingen og deigvekten står', Math.abs(g1.dose / g0.dose - 1) < 0.002 && g1.loft === g0.loft && Math.abs(g1.vekt - g0.vekt) < 5, JSON.stringify([g0, g1]));
+  ok('tilbudet er besvart og borte', await page.locator('button:has-text("mindre gjær")').count() === 0);
+  await page.evaluate(() => { window.__FB.S.skjerm = 'tid'; window.__FB.oppdater(); });
+  await page.waitForTimeout(200);
+  await page.click('.info-boks:has-text("Tilpasset kjøkkenet ditt") button');
+  await page.waitForTimeout(200);
+  ok('nullstilling gir nøyaktig de gamle tallene', (await gjaer()).g === g0.g);
+  ok('søppel og ytterverdier klemmes', await page.evaluate(() => {
+    const g = v => regn(Object.assign({}, window.__FB.S, { gjaerJuster: v })).gjaerJuster;
+    return g('x') === 1 && g(null) === 1 && g(99) === 1.6 && g(0) === 0.6; }));
+
+  console.log('— Planen i kalenderen —');
+  const ics = await page.evaluate(() => {
+    const t0 = Date.UTC(2026, 11, 26, 10, 0, 0);
+    return window.__FB.planSomIcs([{ id: 'x1', navn: 'Før', tid: new Date(t0 - 1) },
+      { id: 'x2', navn: 'Brett, form; og snu ' + 'å'.repeat(60), tid: new Date(t0 + 3600000) }], t0); });
+  ok('bare steg som gjenstår, med varsel', ics.antall === 1 && ics.tekst.includes('DTSTART:20261226T110000Z') && ics.tekst.includes('BEGIN:VALARM'));
+  ok('komma og semikolon er beskyttet', ics.tekst.includes('Brett\\, form\\; og snu'));
+  ok('ingen linje over 75 byte', ics.tekst.split('\r\n').every(l => Buffer.byteLength(l) <= 75));
+  await page.evaluate(() => { window.__FB.S.stegKvitt = {}; window.__FB.S.ferdigMs = Date.now() + 40 * 3600000; window.__FB.S.skjerm = 'prosess'; window.__FB.oppdater(); });
+  await page.waitForTimeout(200);
+  const [nedl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Legg planen i kalenderen")')]);
+  ok('filen heter bakeplan.ics', nedl.suggestedFilename() === 'bakeplan.ics');
+
   ok('ingen JS-feil', errs.length === 0, errs.join(' | '));
   await browser.close();
   console.log(feil === 0 ? '\nALLE TESTER GRØNNE' : '\n' + feil + ' TESTER RØDE');

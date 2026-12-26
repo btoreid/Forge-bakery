@@ -1181,6 +1181,12 @@ function tilleggOppdelt(tillegg, melTotal) {
    blanding (L-03), tillegg{id:pct} → froListe, og loftIndeks() (L-01/L-14).
    Gjæren løses ALLTID numerisk mot måldosen (L-02) — aldri fra en tabell.       */
 const GJAER_TAK_TORR = 0.833;   // 2,5 % fersk; over dette: gjærsmak og dårlig løft
+/* Grensene for kjøkkenfaktoren. Utenfor dem er årsaken neppe gjæren, men romtemp
+   eller deigtemp som ikke er målt. */
+const GJAER_JUSTER_MIN = 0.6, GJAER_JUSTER_MAKS = 1.6;
+function gjaerJusterTrygg(v) {
+  return typeof v === 'number' && isFinite(v) ? Math.min(GJAER_JUSTER_MAKS, Math.max(GJAER_JUSTER_MIN, v)) : 1;
+}
 /* Forfermentens eget tak, oppgitt i FERSK gjær av forfermentens mel. Over ~2 %
    fersk smaker forfermenten gjær, og da er den ikke lenger en smakskilde. En
    kald biga kjøres typisk på 1 % fersk over 18–24 t. */
@@ -1440,9 +1446,16 @@ function regnKjerne(state) {
     gjaerUnderskudd = 1 - planDose(planTrinn, torr, r.masseKg, opt).dose / maalDose;
   }
 
+  /* Kjøkkenfaktoren: brukerens egen erfaring («brødene mine blir overhevet»)
+     som en faktor på gjæren. Den endrer bare MENGDEN. Dosen, løftet og kurven
+     regnes med modellens gjær, for faktoren sier at modellen bommer på dette
+     kjøkkenet, ikke at brukeren vil ha en annen heving. 1 = ingen endring. */
+  const gjaerModell = torr, gjaerJuster = gjaerJusterTrygg(state.gjaerJuster);
+  torr = gjaerJuster === 1 ? torr : Math.min(GJAER_TAK_TORR, torr * gjaerJuster);
+
   // Endelig oppskrift: løs melmengden på nytt med riktig gjær, så beregn.
   r = oppskrift(torr, losMel(torr));
-  const doseProfil = planDose(planTrinn, torr, r.masseKg, opt);
+  const doseProfil = planDose(planTrinn, gjaerModell, r.masseKg, opt);
 
   // Stekeprofil: brukerens valg, ellers presetets, ellers første profil.
   let prof = BAKE_PROFILES.find(p => p.id === state.stekeProfil)
@@ -1579,7 +1592,7 @@ function regnKjerne(state) {
        der deigen er vanskeligst (baker-review 01.08). Marginen biter bare når
        behovet ligger over taket; en anbefaling som alt har luft, står urørt. */
     hydAnbefalt: Math.max(62, Math.min(Math.round(74 * r.absFaktor * 10) / 10, Math.min(88, Math.floor((tak - 1.5) * 10) / 10))),
-    gjaerTorr: torr, maalDose, gjaerUnderskudd,
+    gjaerTorr: torr, gjaerModell, gjaerJuster, maalDose, gjaerUnderskudd,
     doseProfil, loft,
     ffAktiv, ffAndelEffektiv: pff,
     /* Er vannet appen ber om i det hele tatt mulig å skaffe?

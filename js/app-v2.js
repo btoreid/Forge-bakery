@@ -33,7 +33,8 @@ const STANDARD = {
   paramInfo: null, tilleggInfo: null, melInfo: null, meltallInfo: null,
   aktivSteg: 0, aktivStegId: null, regnskapAapen: false, byttBekreft: null,
   nyStartBekreft: false,      // «Start på nytt» venter på bekreftelse (visning)
-  loggListe: [], lgNavn: '', lgKar: 8, lgBilder: [], lgBrod: [], oppdatert: 0,
+  gjaerJuster: 1,             // kjøkkenfaktoren på gjæren, lært av loggen (1 = modellen)
+  loggListe: [], lgNavn: '', lgKar: 8, lgHev: null, lgBilder: [], lgBrod: [], oppdatert: 0,
   lgLaas: null,               // låst oppskriftsavtrykk til NESTE loggpost: {nar, grov, hyd, loft, dose, oppskrift}
   lgRediger: null, lgSlett: null, bildeVis: null,
   lgRegnskap: null,           // loggpost-id med historisk deigregnskap/hevekurve åpen
@@ -681,6 +682,7 @@ function renderInner() {
 
   const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, oppslag: tegnOppslag }[S.skjerm];
   innhold.replaceChildren(tegner(r, K));
+  oppdaterWakeLock();
   /* Synlig vei VIDERE på steg 1–4: steg-pillen sier «1 av 5», men uten denne
      knappen var bunnmenyen eneste hint om at fanene er en sekvens — en
      førstegangsbruker ble stående (ux-review 01.08). */
@@ -930,7 +932,7 @@ function regnskapInnmat(r, K) {
     ...avvik.map(rad => h('div', { class: 'ark-avvik' },
       h('b', null, rad.navn),
       h('span', null, rad.verdier.map(([lab, v]) => lab + ' ' + fmtDelta(v)).join(' · ')))),
-    avvik.length ? h('div', { style: 'font-size:.68rem;color:var(--color-neutral-600);margin-top:4px' },
+    avvik.length ? h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:4px' },
       '± er endring mot samme brød uten tillegg. Detaljer i «Hva valgene koster» på Deig.') : null,
     // Gjæringskurven hører hjemme her: regnskapet sier hva deigen ER, grafen
     // sier hvordan den kommer dit. Samme funksjon som på Tid, i mini-format.
@@ -941,7 +943,7 @@ function regnskapInnmat(r, K) {
    gjaeringsGraf() som Tid-skjermen. */
 function regnskapGraf(r, K) {
   if (typeof planProfil !== 'function') return null;
-  const pts = planProfil(r.planTrinn, r.gjaerTorr, r.masseKg, { antall: S.antall, lokk: S.lokk, fulltKjol: S.fulltKjol });
+  const pts = planProfil(r.planTrinn, r.gjaerModell, r.masseKg, { antall: S.antall, lokk: S.lokk, fulltKjol: S.fulltKjol });
   if (!pts || pts.length <= 2) return null;
   const bulkStart = (K.find(x => x.id === 'trinn-0') || {}).tid || K.start;
   return h('div', { style: 'margin-top:12px' },
@@ -950,7 +952,7 @@ function regnskapGraf(r, K) {
     // bigaen og klokkeslettene stemte ikke med planen — men bare i DENNE
     // mini-utgaven, ikke på Tid (Bjørn 01.08, «bigaen borte — hva skjedde?»).
     gjaeringsGraf(pts, r, bulkStart, S.tidModus === 'naa', K),
-    h('div', { style: 'font-size:.68rem;color:var(--color-neutral-600);margin-top:2px' },
+    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:2px' },
       'Grønn kurve: andel av gjæringen som er gjort (høyre akse). Stiplet: deigtemperatur (venstre).'));
 }
 
@@ -1042,10 +1044,10 @@ function brodInfoBoks(bt, K) {
       h('span', { style: 'flex:0 0 18px;color:var(--color-neutral-500);font-variant-numeric:tabular-nums' }, String(j + 1)),
       h('span', { style: 'flex:1' }, s.navn),
       h('span', { style: 'color:var(--color-neutral-600);font-variant-numeric:tabular-nums;white-space:nowrap' }, fmtTimer(s.varighet / 60)))));
-    boks.appendChild(h('div', { style: 'font-size:.7rem;color:var(--color-neutral-600);margin-top:6px' },
+    boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:6px' },
       'Tidene følger valgene dine — hele kjeden med klokkeslett ligger under Prosess.'));
   } else {
-    boks.appendChild(h('div', { style: 'font-size:.7rem;color:var(--color-neutral-600);margin-top:8px' },
+    boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px' },
       'Velg denne baksten for å se hele stegkjeden med tider.'));
   }
   return boks;
@@ -1225,7 +1227,8 @@ const BEHOLD_VED_NYSTART = [
   // Utstyret på kjøkkenet og målingene av det
   'utstyr', 'maskin', 'vektTrinn', 'egenFriksjon', 'pyrexIOvn', 'kurvMaal',
   'kalib', 'kalibFor', 'kalibVekt', 'friksjonKalibrert', 'delteKalib', 'kalibDelt',
-  // Kjøkkenet selv: rommet, kranvannet, skapet, boden
+  // Kjøkkenet selv: rommet, kranvannet, skapet, boden, og hva loggen har lært
+  'gjaerJuster',
   'romTemp', 'melTemp', 'kjolTemp', 'kjolskapTemp', 'svalTemp'
 ];
 function startPaaNytt() {
@@ -1272,7 +1275,7 @@ function tegnStartPaaNytt() {
   } else {
     boks.appendChild(h('button', { class: 'btn btn-full', style: 'font-size:.82rem',
       onClick: () => { S.nyStartBekreft = true; oppdater(); } }, '↺ Start på nytt'));
-    boks.appendChild(h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
+    boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
       'Blanke ark for oppskriften. Loggen, favorittene og utstyret ditt beholdes.'));
   }
   return boks;
@@ -1466,7 +1469,7 @@ function tegnDeigen(r) {
       const f = FLOURS.find(x => x.id === m.id);
       return f && f.prisAnslag && (m.gram || 0) > 0;
     });
-    melBoks.appendChild(h('div', { style: 'font-size:.68rem;color:var(--color-neutral-600);margin-top:8px;line-height:1.45' },
+    melBoks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px;line-height:1.45' },
       'Kiloprisene er hentet ' + PRIS_HENTET + ' fra ' + PRIS_KILDE + '.' +
       (anslag.length
         ? ' ' + anslag.map(m => m.navn).join(', ') + (anslag.length > 1 ? ' er anslag' : ' er et anslag') +
@@ -1517,7 +1520,7 @@ function tegnDeigen(r) {
       /* Anbefalingen følger melet i bollen. 74 % gjelder siktet butikkmel; kli
          og fullkorn suger 16–19 % mer, og da er 74 % en tørr deig, ikke en
          normal en. */
-      h('div', { style: 'font-size:.74rem;color:var(--color-neutral-600);margin-top:6px' },
+      h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:6px' },
         r.grovAndel < 0.01
           ? 'Anbefalt ' + gradTxt(anb) + ' % for ' + (r.erBrodform ? 'brød i brødform' : r.medLokk ? 'brød i gryte med lokk' : 'et frittstående brød') + ' på siktet butikkmel.'
           : 'Anbefalt ' + gradTxt(anb) + ' % for melblandingen din — grovt mel og fullkorn suger mer vann enn siktet hvete, så 74 % ville gitt en stram, tørr deig her.'),
@@ -1637,7 +1640,7 @@ function tegnMelLeggTil(r) {
     h('span', { style: 'flex:1;min-width:0;text-align:left' },
       h('span', { style: 'display:block;font-weight:700;font-size:.86rem' },
         f.navn, erFavoritt('mel', f.id) ? h('span', { class: 'fav-stjerne' }, '★') : null),
-      h('span', { style: 'display:block;font-size:.72rem;color:var(--color-neutral-600)' },
+      h('span', { style: 'display:block;font-size:.76rem;color:var(--color-neutral-600)' },
         f.gruppe + ' · ' + fmt(f.protein, 1) + ' g protein')),
     h('span', { style: 'color:var(--color-accent-700);font-weight:800;font-size:1.1rem' }, '+'));
   if (favs.length) {
@@ -1838,7 +1841,7 @@ function tilleggRad(t, r) {
         h('span', { class: 'tillegg-hake' + (paa ? ' paa' : '') }, paa ? '✓' : '+'),
         h('span', { style: 'flex:1;min-width:0' },
           h('span', { style: 'display:block;font-weight:700;font-size:.9rem' }, t.navn),
-          h('span', { style: 'display:block;font-size:.74rem;color:var(--color-neutral-600)' }, status))),
+          h('span', { style: 'display:block;font-size:.76rem;color:var(--color-neutral-600)' }, status))),
       h('button', { class: 'info-knapp ikon', 'aria-label': 'Info om ' + t.navn, onClick: () => { S.tilleggInfo = S.tilleggInfo === t.id ? null : t.id; oppdater(); } }, infoIkon(26))));
   // Finjustering vises bare når tillegget er PÅ.
   if (paa) rad.appendChild(h('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px' },
@@ -1910,7 +1913,7 @@ function tegnForferment(r) {
       onClick: () => velgFf(ff.id) },
       h('span', { class: 'tittel', style: 'font-size:.98rem' }, ff.navn),
       h('span', { class: 'undertittel', style: 'margin-top:0' }, ff.kort),
-      ff.merke ? h('span', { style: 'font-size:.6rem;font-weight:800;color:var(--color-accent-2-700);margin-top:3px' }, ff.merke) : null);
+      ff.merke ? h('span', { style: 'font-size:.76rem;font-weight:800;color:var(--color-accent-2-700);margin-top:3px' }, ff.merke) : null);
   })));
 
   // Plan-kobling
@@ -2119,7 +2122,7 @@ function velgFf(id) {
 }
 function spalte(tittel, punkter, farge) {
   return h('div', null,
-    h('div', { style: 'font-size:.68rem;font-weight:800;letter-spacing:.06em;color:' + farge }, tittel),
+    h('div', { style: 'font-size:.76rem;font-weight:800;letter-spacing:.06em;color:' + farge }, tittel),
     ...punkter.map(p => h('div', { style: 'font-size:.78rem;line-height:1.4;margin-top:6px;color:var(--color-neutral-800)' }, '• ' + p)));
 }
 function tallrad(k, v) { return v == null ? null : h('div', { class: 'tallrad' }, h('span', null, k), h('b', null, v)); }
@@ -2174,7 +2177,7 @@ function tegnDoseRespons(r) {
   rader.forEach(rad => boks.appendChild(h('div', { style: 'margin-top:10px' },
     h('div', { style: 'font-weight:700;font-size:.86rem;margin-bottom:4px' }, rad.navn),
     ...rad.verdier.map(([lab, v, skala]) => deltaRad(lab, v, skala)),
-    h('div', { style: 'font-size:.64rem;color:var(--color-neutral-600);margin-top:4px' }, 'Kilde: ' + rad.kilde))));
+    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:4px' }, 'Kilde: ' + rad.kilde))));
   return boks;
 }
 /* Divergerende søyle: 0 i midten, pluss mot høyre, minus mot venstre. Grønn når
@@ -2183,11 +2186,11 @@ function deltaRad(lab, v, skala) {
   const br = Math.min(50, Math.abs(v.delta) / skala * 50);
   const farge = v.tone === 'god' ? 'var(--color-accent-2-500)' : v.tone === 'darlig' ? 'var(--color-danger)' : 'var(--color-accent-500)';
   return h('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:3px' },
-    h('span', { style: 'flex:0 0 74px;font-size:.74rem;color:var(--color-neutral-600)' }, lab),
+    h('span', { style: 'flex:0 0 74px;font-size:.76rem;color:var(--color-neutral-600)' }, lab),
     h('span', { style: 'flex:1;height:8px;border-radius:4px;background:var(--color-neutral-200);position:relative;overflow:hidden' },
       h('span', { style: 'position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--color-neutral-400)' }),
       h('span', { style: 'position:absolute;top:0;bottom:0;background:' + farge + ';' + (v.delta >= 0 ? 'left:50%;width:' + br.toFixed(1) + '%' : 'right:50%;width:' + br.toFixed(1) + '%') })),
-    h('span', { style: 'flex:0 0 52px;text-align:right;font-size:.74rem;font-weight:700;font-variant-numeric:tabular-nums;color:' + (v.tone === 'darlig' ? 'var(--color-danger)' : 'inherit') }, fmtDelta(v)));
+    h('span', { style: 'flex:0 0 52px;text-align:right;font-size:.76rem;font-weight:700;font-variant-numeric:tabular-nums;color:' + (v.tone === 'darlig' ? 'var(--color-danger)' : 'inherit') }, fmtDelta(v)));
 }
 
 /* ---------- Redigerbar heveplan + «løs for» ----------
@@ -2259,6 +2262,10 @@ function tegnHeveplan(r) {
   boks.appendChild(miniStepper('Svalt sted (kjeller/bod)', svt, 'svalTemp', 8, 20, 0.5, ' °C'));
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:4px' },
     'Begge er målinger, ikke valg: å skru på dem gjør ikke planen egendefinert — den blir den først når du endrer hvor lenge et trinn står. Gjærmengden løses om automatisk mot temperaturene du oppgir.'));
+  if (r.gjaerJuster !== 1) boks.appendChild(h('div', { class: 'info-boks', style: 'margin-top:10px;display:flex;gap:10px;align-items:center' },
+    h('div', { style: 'flex:1;font-size:.82rem;line-height:1.45' }, h('b', null, 'Tilpasset kjøkkenet ditt. '),
+      fmt(Math.abs(r.gjaerJuster - 1) * 100, 0) + ' % ' + (r.gjaerJuster > 1 ? 'mer' : 'mindre') + ' gjær enn standard, etter det du har svart i loggen.'),
+    h('button', { class: 'btn', onClick: () => { S.gjaerJuster = 1; oppdater(); } }, 'Nullstill')));
   trinn.forEach((tr, i) => {
     const kaldt = tr.miljo <= KALDGRENSE_APP;
     /* Tre soner, ikke to: 16 °C er verken kjøleskap eller romtemperatur — det er
@@ -2282,9 +2289,9 @@ function tegnHeveplan(r) {
       // Kortere etiketter («Kjøleskap 3,5°», ikke «Kjøleskapet 3,5 °C») og
       // nowrap: tre knapper på 390 px brakk ellers til to linjer (Bjørn 01.08).
       h('div', { class: 'piller', style: 'margin-top:6px' },
-        h('button', { class: Math.abs(tr.miljo - kjt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', kjt) }, 'Kjøleskap ' + gradTxt(kjt) + '°'),
-        h('button', { class: Math.abs(tr.miljo - svt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', svt) }, 'Svalt ' + gradTxt(svt) + '°'),
-        h('button', { class: Math.abs(tr.miljo - rt) < 0.3 ? 'paa' : '', style: 'font-size:.74rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', rt) }, 'Rommet ' + gradTxt(rt) + '°')),
+        h('button', { class: Math.abs(tr.miljo - kjt) < 0.3 ? 'paa' : '', style: 'font-size:.76rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', kjt) }, 'Kjøleskap ' + gradTxt(kjt) + '°'),
+        h('button', { class: Math.abs(tr.miljo - svt) < 0.3 ? 'paa' : '', style: 'font-size:.76rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', svt) }, 'Svalt ' + gradTxt(svt) + '°'),
+        h('button', { class: Math.abs(tr.miljo - rt) < 0.3 ? 'paa' : '', style: 'font-size:.76rem;flex:1;padding-left:4px;padding-right:4px', onClick: () => redigerTrinn(i, 'miljo', rt) }, 'Rommet ' + gradTxt(rt) + '°')),
       // Eksplisitt utbakt-toggle: styrer om emnet er formet (kjøles som ett emne,
       // uten lokk) — en modellforskjell som ikke kan avledes av temperaturen alene.
       h('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.78rem;color:var(--color-neutral-700);cursor:pointer' },
@@ -2590,7 +2597,7 @@ function tegnTid(r, K) {
     wrap.appendChild(egen);
   }
 
-  wrap.appendChild(h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin:2px 0 10px;padding:0 2px' },
+  wrap.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin:2px 0 10px;padding:0 2px' },
     'Tidene er fra du starter til brødet er ute av ovnen. Nedkjøling kommer i tillegg — ' +
     fmt(K.kjolT, 1) + ' t for denne størrelsen, og den er lik for alle planene.'));
 
@@ -2661,7 +2668,7 @@ function tegnTid(r, K) {
   wrap.appendChild(vb);
 
   // Gjæringsgraf — den ekte fart- og akkumuleringskurven bak dosen.
-  const pts = (typeof planProfil === 'function') ? planProfil(r.planTrinn, r.gjaerTorr, r.masseKg, { antall: S.antall, lokk: S.lokk, fulltKjol: S.fulltKjol }) : [];
+  const pts = (typeof planProfil === 'function') ? planProfil(r.planTrinn, r.gjaerModell, r.masseKg, { antall: S.antall, lokk: S.lokk, fulltKjol: S.fulltKjol }) : [];
   if (pts.length > 2) {
     const bulkStart = (K.find(x => x.id === 'trinn-0') || {}).tid || K.start;
     // «Nå»-markøren gir bare mening når prosessen faktisk er i gang («Start
@@ -2671,14 +2678,14 @@ function tegnTid(r, K) {
     wrap.appendChild(h('div', { class: 'kort' },
       h('div', { class: 'kort-num' }, 'Gjæringen over tid'),
       gjaeringsGraf(pts, r, bulkStart, visNaa, K),
-      h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:.7rem;color:var(--color-neutral-600)' },
+      h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:.76rem;color:var(--color-neutral-600)' },
         legendePrikk('var(--color-accent-2-500)', 'Akkumulert gjæring (høyre)'),
         legendePrikk('var(--color-neutral-500)', 'Deigtemp (venstre)'),
         legendePrikk('var(--color-accent-500)', 'Gjæringsfart'),
         legendePrikk('var(--color-accent-2-700)', 'Halvveis'),
         r.ffPaa ? legendePrikk('var(--color-accent-2-500)', 'Forfermentens del (stiplet)') : null,
         visNaa ? legendePrikk('var(--color-danger)', 'Nå') : null),
-      h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:8px;line-height:1.45' },
+      h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px;line-height:1.45' },
         'Arealet under fartskurven er dosen. Grønne bånd er kald heving (≤ 12 °C), varme bånd romtemperatur — se hvordan farten stuper i kulda og skyter fart igjen når deigen tempereres.' +
         (r.ffPaa ? ' Gjæringen starter i forfermentbåndet: den stiplede grønnkurven er forfermentens del av totalen, og deigens kurve fortsetter derfra til 100 % — den starter ikke på null, for forfermentens gjæring er alt gjort når deigen eltes. Den stiplede grå broen opp til deigtempen er eltingen (varmt vann + friksjon).' : ''))));
   }
@@ -2769,7 +2776,7 @@ function tegnKalibrering(r) {
     h('span', { class: 'gramrad-lab' }, 'Deigvekt du målte på'),
     gramFelt(k.vekt != null ? k.vekt : Math.round(r.totalVekt), v => sett('vekt', v), 'Deigvekt i gram'),
     h('span', { class: 'gramrad-enhet' }, 'g')));
-  boks.appendChild(h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:2px;line-height:1.4' },
+  boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:2px;line-height:1.4' },
     'Vekten betyr noe: samme maskin varmer en liten deig raskere per minutt enn en stor, fordi effekten fordeles på mindre masse. Måler du på ' +
     g0(k.vekt != null ? k.vekt : r.totalVekt) + ', gjelder tallet best rundt den størrelsen.'));
 
@@ -2793,7 +2800,7 @@ function tegnKalibrering(r) {
     const fra = forrige(i), til = k['t_' + f.n];
     if (isFinite(fra) && isFinite(til)) {
       const rate = (til - fra) / f.min;
-      boks.appendChild(h('div', { style: 'font-size:.74rem;color:var(--color-neutral-700);margin:-2px 0 6px;padding-left:2px;font-variant-numeric:tabular-nums' },
+      boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-700);margin:-2px 0 6px;padding-left:2px;font-variant-numeric:tabular-nums' },
         '→ ' + fmt(rate, 2) + ' °C/min' + (f.n === 'mid' ? ' — dette er tallet appen bruker' : '')));
     }
   });
@@ -2812,7 +2819,7 @@ function tegnKalibrering(r) {
         S.maskin = 'egen'; S.friksjonKalibrert = true; oppdater();
       } }, 'Bruk ' + fmt(midRate, 2) + ' °C/min for maskinen min'));
   } else {
-    boks.appendChild(h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:8px' },
+    boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px' },
       'Fyll inn start og de to første fartene, så regner appen ut friksjonen. Høy fart er valgfri — den er der for å vise deg forskjellen.'));
   }
   if (midRate != null && midRate <= 0) boks.appendChild(h('div', { class: 'varsel fare' },
@@ -3301,7 +3308,7 @@ function tegnTimerpanel() {
     // vekke en LÅST telefon. Timeren holder skjermen på mens den går (wakelock),
     // så den ringer så lenge du ikke slår av skjermen selv.
     boks.appendChild(h('div', { class: 'timer-hint' },
-      'Telefonen holder skjermen på mens en timer går, så alarmen ringer. Låser du telefonen med av-knappen, kan varselet utebli — nettleseren får ikke vekke en helt lukket app uten en egen varslingstjeneste. La appen ligge åpen for de viktige timerne.'));
+      'Telefonen holder skjermen på mens en timer går, så alarmen ringer. Låser du telefonen med av-knappen, kan varselet utebli — nettleseren får ikke vekke en helt lukket app uten en egen varslingstjeneste. La appen ligge åpen for de viktige timerne, eller legg planen i kalenderen nederst på Prosess.'));
   }
   return boks;
 }
@@ -3334,7 +3341,7 @@ function tegnProsess(r, K) {
   wrap.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:12px' },
     h('div', { class: 'framdrift', style: 'flex:1;margin:0' }, ...K.map((s, j) =>
       h('div', { class: 'prikk' + (stegGjort(s.id) ? ' gjort' : j === i ? ' naa' : '') }))),
-    h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);white-space:nowrap;font-variant-numeric:tabular-nums' }, 'steg ' + (i + 1) + ' av ' + K.length)));
+    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);white-space:nowrap;font-variant-numeric:tabular-nums' }, 'steg ' + (i + 1) + ' av ' + K.length)));
 
   wrap.appendChild(stegKort(K[i], 'I GANG', { harFlere: i < K.length - 1 }));
 
@@ -3347,11 +3354,16 @@ function tegnProsess(r, K) {
     const gjort = stegGjort(s.id);
     const kvI = stegKv(s.id);
     wrap.appendChild(h('button', { class: 'valgkort' + (j === i ? ' paa' : ''), style: 'min-height:48px', onClick: () => settSteg(j) },
-      h('span', { style: 'flex:0 0 24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:.72rem;font-weight:800;' + (gjort ? 'background:var(--color-accent-2-500);color:#fff' : 'background:var(--color-neutral-200)') }, gjort ? '✓' : String(j + 1)),
+      h('span', { style: 'flex:0 0 24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:.76rem;font-weight:800;' + (gjort ? 'background:var(--color-accent-2-500);color:#fff' : 'background:var(--color-neutral-200)') }, gjort ? '✓' : String(j + 1)),
       h('span', { style: 'flex:1;min-width:0;font-size:.86rem;font-weight:600' }, s.navn,
-        kvI && kvI.notat ? h('span', { style: 'display:block;font-size:.68rem;font-weight:400;color:var(--color-neutral-600);overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, '💬 ' + kvI.notat) : null),
-      h('span', { style: 'font-size:.74rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(s.tid))));
+        kvI && kvI.notat ? h('span', { style: 'display:block;font-size:.76rem;font-weight:400;color:var(--color-neutral-600);overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, '💬 ' + kvI.notat) : null),
+      h('span', { style: 'font-size:.76rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(s.tid))));
   });
+
+  if (K.some(s => +s.tid > Date.now() && !stegGjort(s.id))) wrap.appendChild(h('div', { class: 'info-boks', style: 'margin-top:10px' },
+    h('button', { class: 'btn btn-full', onClick: () => lastNedPlan(K) }, 'Legg planen i kalenderen'),
+    h('div', { class: 'hjelpetekst', style: 'margin-top:6px' },
+      'Kalenderen kan varsle ved hvert steg som gjenstår, også når telefonen er låst. Åpne filen etterpå, og sjekk at varslene kom med. Endrer du planen, henter du den på nytt.')));
 
   /* SISTE STEG: loggfør baket. Prosessen ender der brødet gjør det — med at
      du skriver ned hva som skjedde, mens du står med det. Nummeret følger
@@ -3515,7 +3527,7 @@ function stegKort(steg, status, ctx) {
         h('div', { class: 'hovedtall' }, steg.hoved),
         steg.hovedNote ? h('div', { class: 'hovednote' }, steg.hovedNote) : null),
       steg.sideV ? h('div', { style: 'text-align:right' },
-        h('div', { style: 'font-size:.64rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase' }, steg.sideK || ''),
+        h('div', { style: 'font-size:.76rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase' }, steg.sideK || ''),
         h('div', { style: 'font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums' }, steg.sideV)) : null));
   }
   /* Ingrediens-sjekklista — bare på det AKTIVE steget (status satt). Hver rad
@@ -3649,7 +3661,7 @@ function stegKort(steg, status, ctx) {
   return h('div', { class: 'stegkort ' + (steg.tone || 'noytral') },
     h('div', { style: 'display:flex;align-items:center;padding:14px 16px 2px' },
       status ? h('span', { class: 'pille', style: pilleBg }, gjortNaa && status === 'I GANG' ? '✓ GJORT' : status) : null,
-      h('span', { style: 'margin-left:auto;font-size:.74rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(steg.tid) + ' · ' + fmtTimer(steg.varighet / 60))),
+      h('span', { style: 'margin-left:auto;font-size:.76rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(steg.tid) + ' · ' + fmtTimer(steg.varighet / 60))),
     h('div', { style: 'font-family:var(--font-heading);font-size:1.3rem;line-height:1.15;padding:2px 16px 6px' }, steg.navn),
     kropp);
 }
@@ -3677,7 +3689,8 @@ function loggSkjema(r) {
       h('div', { class: 'stepper', style: 'width:170px' },
         h('button', { onClick: () => { S.lgKar = Math.max(1, S.lgKar - 1); oppdater(); }, 'aria-label': 'Lavere karakter' }, '−'),
         h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Karakter fra 1 til 10', value: String(S.lgKar), onblur: e => { const v = parseInt(e.target.value); if (!isNaN(v)) S.lgKar = Math.min(10, Math.max(1, v)); oppdater(); } }),
-        h('button', { onClick: () => { S.lgKar = Math.min(10, S.lgKar + 1); oppdater(); }, 'aria-label': 'Høyere karakter' }, '+'))));
+        h('button', { onClick: () => { S.lgKar = Math.min(10, S.lgKar + 1); oppdater(); }, 'aria-label': 'Høyere karakter' }, '+'))),
+    hevValg(S.lgHev, v => { S.lgHev = v; oppdater(); }));
   /* Lås oppskriften til DETTE baket. Deigen står og hever i timevis, og appen
      brukes gjerne i mellomtiden — til å prøve «hva om 80 % hydrering?» eller
      planlegge neste bak. Uten låsen lagret loggposten oppskriften slik appen
@@ -3696,14 +3709,14 @@ function loggSkjema(r) {
         loft: r.loft.loft, dose: fmt(r.doseProfil.dose, 2), oppskrift: oppskriftAvtrykk() };
       oppdater();
     } }, 'Lås oppskriften til dette baket'));
-    form.appendChild(h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:4px;line-height:1.45' },
+    form.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:4px;line-height:1.45' },
       'Skal du justere noe i appen mens baket pågår, lås oppskriften her først — da logges brødet slik det faktisk ble bakt, ikke slik appen står ved lagring.'));
   }
   form.appendChild(tegnLoggBrod());
   form.appendChild(tegnBildeVelger());
   // Lagres automatisk med baket
   const auto = h('div', { class: 'info-boks', style: 'margin-top:12px' },
-    h('div', { style: 'font-size:.66rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase;margin-bottom:6px' }, 'Lagres automatisk med baket'));
+    h('div', { style: 'font-size:.76rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase;margin-bottom:6px' }, 'Lagres automatisk med baket'));
   [['Gjæringsdose', fmt(r.doseProfil.dose, 2)],
    ['Hydrering (effektiv)', fmt(r.hyd * 100, 0) + ' % (' + fmt(r.effektivHydrering * 100, 1) + ' %)'],
    ['Grovhet', fmt(r.brodskala.pct, 0) + ' % · ' + r.brodskala.kort.toLowerCase()],
@@ -3719,7 +3732,7 @@ function loggSkjema(r) {
   form.appendChild(h('button', { class: 'btn btn-full', style: 'margin-top:8px;font-size:.82rem',
     onClick: () => { S.standardBrod = erStandard ? null : oppskriftAvtrykk(); oppdater(); } },
     erStandard ? '✓ Dette er standardbrødet ditt — trykk for å fjerne' : 'Lagre dette som standardbrød'));
-  form.appendChild(h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
+  form.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
     S.standardBrod
       ? 'Appen åpner på dette brødet når du starter på nytt uten noe påbegynt.'
       : 'Da åpner appen på dette brødet neste gang du starter uten noe påbegynt fra før.'));
@@ -3860,6 +3873,48 @@ function oppskriftAvtrykk() {
   OPPSKRIFT_FELT.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; });
   try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; }
 }
+/* ---------- Loggen lærer appen kjøkkenet ----------
+   Hevemodellen er kalibrert på ett kjøkken. Et annet kjøkken har en annen
+   gjær, et annet rom og et annet termometer, og det ene bakeren faktisk SER er
+   om brødet ble under- eller overhevet. Svaret blir et tilbud, aldri en stille
+   endring: appen foreslår 10 % mer eller mindre gjær, og bakeren sier ja. */
+const HEVING = {
+  under: { navn: 'Underhevet', tegn: 'tett krumme, sprekker i siden', f: 1.1 },
+  passe: { navn: 'Passe hevet', tegn: 'jevn krumme, fint løft', f: 1 },
+  over: { navn: 'Overhevet', tegn: 'flatt brød, falt sammen', f: 0.9 }
+};
+function hevValg(verdi, sett) {
+  return h('div', { style: 'margin-top:12px' },
+    h('div', { class: 'felt-label' }, 'Hvordan var hevingen?'),
+    h('div', { class: 'hev-valg', role: 'group', 'aria-label': 'Hvordan var hevingen?' },
+      ...Object.keys(HEVING).map(k => h('button', { class: verdi === k ? 'paa' : '',
+        'aria-pressed': verdi === k ? 'true' : 'false', onClick: () => sett(verdi === k ? null : k) },
+        h('b', null, HEVING[k].navn), h('span', null, HEVING[k].tegn)))));
+}
+function hevTilbud(b) {
+  const v = HEVING[b.hev];
+  if (!v || v.f === 1 || b.hevSvart) return null;
+  // Bare det nyeste baket gir råd, og bare så lenge gjæren står der den sto da
+  // det ble bakt: et eldre svar gjelder en justering som ikke finnes lenger.
+  const nyest = S.loggListe.reduce((a, x) => (x.laget || 0) > (a.laget || 0) ? x : a, b);
+  if (nyest.id !== b.id) return null;
+  const fra = gjaerJusterTrygg(S.gjaerJuster);
+  if (Math.abs(gjaerJusterTrygg(b.hevJuster) - fra) > 0.001) return null;
+  const til = Math.round(gjaerJusterTrygg(fra * v.f) * 100) / 100;
+  if (til === fra) return h('div', { class: 'info-boks', style: 'margin-top:8px;font-size:.84rem;line-height:1.45' },
+    'Gjæren er alt justert så langt appen går. Mål romtemperaturen og deigtemperaturen: er de noe annet enn det som står på Tid, er det der feilen ligger.');
+  const svar = juster => {
+    if (juster) S.gjaerJuster = til;
+    S.loggListe = S.loggListe.map(x => x.id === b.id ? Object.assign({}, x, { hevSvart: true, endret: Date.now() }) : x);
+    oppdater();
+  };
+  return h('div', { class: 'info-boks', style: 'margin-top:8px' },
+    h('div', { style: 'font-size:.84rem;line-height:1.45' }, h('b', null, v.navn + '. '),
+      'Vil du bruke ' + (v.f > 1 ? 'litt mer' : 'litt mindre') + ' gjær fra nå av? Sjekk først at romtemperaturen på Tid stemmer med termometeret.'),
+    h('div', { style: 'display:flex;gap:8px;margin-top:8px' },
+      h('button', { class: 'btn btn-primary', style: 'flex:1', onClick: () => svar(true) }, (v.f > 1 ? '10 % mer' : '10 % mindre') + ' gjær'),
+      h('button', { class: 'btn', style: 'flex:1', onClick: () => svar(false) }, 'La den stå')));
+}
 function lagreBak(r) {
   const naa = Date.now();
   /* Stegnotatene og avvikene fra prosess-skjermen følger med inn i posten —
@@ -3904,7 +3959,7 @@ function lagreBak(r) {
     // ENHETEN, ikke til den første som måtte logge inn på den etterpå.
     konto: naaKonto(),
     navn: S.lgNavn || ('Bak #' + (S.loggListe.length + 1)),
-    kar: S.lgKar, dato: new Date().toLocaleDateString('nb-NO'),
+    kar: S.lgKar, ...(S.lgHev ? { hev: S.lgHev, hevJuster: gjaerJusterTrygg(S.gjaerJuster) } : {}), dato: new Date().toLocaleDateString('nb-NO'),
     grov: laas ? laas.grov : fmt(r.brodskala.pct, 0), hyd: laas ? laas.hyd : fmt(r.hyd * 100, 0),
     loft: laas ? laas.loft : r.loft.loft, dose: laas ? laas.dose : fmt(r.doseProfil.dose, 2),
     bilder: (S.lgBilder || []).slice(),
@@ -3915,7 +3970,7 @@ function lagreBak(r) {
     // gjenskapes, og da vises knappen med vilje ikke.
     oppskrift: laas ? laas.oppskrift : oppskriftAvtrykk()
   }]);
-  S.lgNavn = ''; S.lgBilder = []; S.lgBrod = []; S.lgLaas = null;
+  S.lgNavn = ''; S.lgHev = null; S.lgBilder = []; S.lgBrod = []; S.lgLaas = null;
   S.stegKvitt = {};             // kvitteringene er levert — neste bak starter blankt
   /* Lagret fra Prosess (der skjemaet bor): gå til Logg og VIS posten. Uten
      dette ble man stående på et tomt skjema uten kvittering på at baket
@@ -3951,14 +4006,17 @@ function loggPost(b, i) {
       h('span', { class: 'badge' }, b.kar + ' / 10')),
     h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:3px' }, loggDato(b)),
     h('div', { style: 'font-size:.8rem;color:var(--color-neutral-700);margin-top:4px;font-variant-numeric:tabular-nums' },
-      b.grov + ' % grovt · ' + b.hyd + ' % vann · løft ' + b.loft + ' · dose ' + b.dose));
+      b.grov + ' % grovt · ' + b.hyd + ' % vann · løft ' + b.loft + ' · dose ' + b.dose,
+      HEVING[b.hev] ? ' · ' + HEVING[b.hev].navn.toLowerCase() : null));
+  const tilbud = hevTilbud(b);
+  if (tilbud) kortEl.appendChild(tilbud);
   if (b.notat) kortEl.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:6px' }, b.notat));
   /* Stegnotatene fra prosessen: hva som faktisk skjedde, steg for steg —
      avvik («1 t 0 min før planen»), hoppede steg og kommentarene. Det er
      læringsdataene for neste bak. */
   if (b.stegNotater && b.stegNotater.length) {
     const sn = h('div', { class: 'info-boks', style: 'margin-top:8px' },
-      h('div', { style: 'font-size:.66rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase;margin-bottom:4px' }, 'Fra prosessen'));
+      h('div', { style: 'font-size:.76rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase;margin-bottom:4px' }, 'Fra prosessen'));
     b.stegNotater.forEach(n => sn.appendChild(h('div', { style: 'font-size:.78rem;line-height:1.45;margin-top:4px' },
       h('b', null, n.steg + ': '),
       [n.hoppet ? 'hoppet over' : null,
@@ -3974,7 +4032,7 @@ function loggPost(b, i) {
      teller gjennom postBilder(), som legger bakstbildene først. */
   if (b.brod && b.brod.length) {
     const bb = h('div', { class: 'info-boks', style: 'margin-top:8px' },
-      h('div', { style: 'font-size:.66rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase;margin-bottom:4px' }, 'Brød for brød'));
+      h('div', { style: 'font-size:.76rem;font-weight:800;letter-spacing:.06em;color:var(--color-neutral-600);text-transform:uppercase;margin-bottom:4px' }, 'Brød for brød'));
     let visIdx = (b.bilder || []).length;
     b.brod.forEach((rad, j) => {
       bb.appendChild(h('div', { style: 'font-size:.78rem;line-height:1.45;margin-top:4px' },
@@ -4085,6 +4143,7 @@ function loggRediger(b, i) {
         h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Karakter', value: String(b.kar),
           onblur: e => { const v = parseInt(e.target.value); if (!isNaN(v)) settFelt('kar', Math.min(10, Math.max(1, v))); oppdater(); } }),
         h('button', { 'aria-label': 'Høyere karakter', onClick: () => { settFelt('kar', Math.min(10, (b.kar || 0) + 1)); oppdater(); } }, '+'))),
+    hevValg(b.hev, v => { settFelt('hev', v); settFelt('hevJuster', gjaerJusterTrygg(S.gjaerJuster)); settFelt('hevSvart', false); oppdater(); }),
     h('div', { class: 'felt-label', style: 'margin-top:10px' }, 'Notat — hva lærte du?'),
     /* Innholdet som tekstBARN, ikke `value`-attributt: på en textarea gjør
        attributtet ingenting, og notatet VISTES tomt etter neste render selv
@@ -4112,7 +4171,7 @@ function loggRediger(b, i) {
   (b.brod || []).forEach((rad, j) => {
     boks.appendChild(h('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:8px' },
       h('div', { class: 'felt-label', style: 'margin:0;flex:1' }, 'Brød ' + (j + 1)),
-      h('button', { class: 'btn-ghost', style: 'font-size:.74rem;padding:2px 0;color:var(--color-danger)',
+      h('button', { class: 'btn-ghost', style: 'font-size:.76rem;padding:2px 0;color:var(--color-danger)',
         'aria-label': 'Fjern brød ' + (j + 1),
         onClick: () => { slettSkyBilde((rad.bilder || []).slice()); settFelt('brod', brodNaa().filter((_, k) => k !== j)); oppdater(); } }, 'Fjern')));
     boks.appendChild(h('select', { class: 'sok', 'aria-label': 'Stekemetode for brød ' + (j + 1),
@@ -4155,7 +4214,7 @@ function loggRediger(b, i) {
   boks.appendChild(h('div', { style: 'display:flex;gap:8px;margin-top:12px' },
     h('button', { class: 'btn btn-primary', style: 'flex:1;font-size:.82rem', onClick: () => { S.lgRediger = null; oppdater(); } }, 'Ferdig'),
     h('button', { class: 'btn', style: 'flex:0 0 auto;font-size:.82rem;color:var(--color-danger)', onClick: () => { S.lgSlett = b.id; S.lgRediger = null; oppdater(); } }, 'Slett')));
-  boks.appendChild(h('div', { style: 'font-size:.7rem;color:var(--color-neutral-600);margin-top:8px' },
+  boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px' },
     'Endringene lagres mens du skriver. Måletallene (dose, hydrering, løft) kan ikke endres — de er hentet fra baket slik det faktisk var.'));
   return boks;
 }
@@ -4199,7 +4258,7 @@ function tegnLoggRegnskap() {
     'aria-label': 'Deigregnskap for ' + (b.navn || 'Uten navn'), onClick: lukk },
     h('div', { class: 'ark-hank' }),
     h('div', { class: 'ark-tittel' }, 'Deigregnskap — ' + (b.navn || 'Uten navn') + ' · ' + loggDato(b)),
-    h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin:-2px 0 8px;line-height:1.45' },
+    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin:-2px 0 8px;line-height:1.45' },
       'Regnet ut på nytt fra oppskriften slik den ble lagret. Kurven viser forløpet, ikke klokkeslettene den gangen.'),
     ...innmat));
 }
@@ -4462,6 +4521,37 @@ function tegnBackup() {
 }
 /* Fila er tilstanden slik appen lagrer den, pluss `_bilder` med innholdet i
    hvert bilde. Eldre versjoner av appen kan også lese den. */
+/* Bakeplanen som kalenderfil. En nettapp får ikke vekke en låst telefon uten en
+   egen varslingstjeneste, men det gjør kalenderen. Tidene skrives i UTC, så de
+   stemmer uansett tidssone, og UID er stabil per steg og dag, så samme plan
+   hentet to ganger ikke gir doble avtaler. */
+function planSomIcs(K, naa) {
+  const utc = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const esc = t => String(t).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  // RFC 5545: en linje er maks 75 byte, og fortsettelsen starter med mellomrom.
+  const enc = new TextEncoder();
+  const brett = l => {
+    let ut = '', n = 0;
+    for (const c of l) { const b = enc.encode(c).length; if (n + b > 74) { ut += '\r\n '; n = 1; } ut += c; n += b; }
+    return ut;
+  };
+  const steg = K.filter(s => +s.tid > naa && !stegGjort(s.id));
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forge Bakery//Bakeplan//NO', 'CALSCALE:GREGORIAN'];
+  steg.forEach(s => L.push('BEGIN:VEVENT',
+    'UID:' + s.id + '-' + utc(s.tid).slice(0, 8) + '@forge-bakery', 'DTSTAMP:' + utc(naa),
+    'DTSTART:' + utc(s.tid), 'DTEND:' + utc(+s.tid + 10 * 60000),
+    'SUMMARY:' + esc('Brød: ' + s.navn), 'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(s.navn), 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT'));
+  L.push('END:VCALENDAR');
+  return { antall: steg.length, tekst: L.map(brett).join('\r\n') + '\r\n' };
+}
+function lastNedPlan(K) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([planSomIcs(K, Date.now()).tekst], { type: 'text/calendar' }));
+  a.download = 'bakeplan.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 async function lastNedKopi() {
   kopi.feil = kopi.svar = null; kopi.jobber = 'Samler …'; render();
   const ut = JSON.parse(JSON.stringify(S)), _bilder = {}; let mangler = 0;
@@ -4546,9 +4636,9 @@ function tegnAppVersjon() {
   const v = window.FB_VERSJON;
   const naar = v ? klDato(v.tid) + ' · ' + v.commit : 'Utviklingsversjon';
   const boks = h('div', { style: 'margin-top:14px;padding:12px 14px;border-radius:var(--radius-md);background:var(--color-neutral-100)' },
-    h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);font-weight:700' }, 'Denne appversjonen'),
+    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);font-weight:700' }, 'Denne appversjonen'),
     h('div', { style: 'font-size:.8rem;margin-top:2px;font-variant-numeric:tabular-nums' }, naar),
-    h('div', { style: 'font-size:.72rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
+    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
       'Appen henter siste versjon selv hver gang du åpner den med nett — du skal aldri måtte tømme cachen.'));
   boks.appendChild(h('button', { class: 'btn', style: 'margin-top:10px;width:100%;font-size:.8rem', onClick: seEtterOppdatering },
     'Se etter oppdatering nå'));
@@ -4600,7 +4690,7 @@ function oppslagMel() {
             h('div', { style: 'display:flex;align-items:baseline;gap:8px' },
               h('span', { style: 'font-weight:700;font-size:.92rem;flex:1' }, f.navn),
               info && GLUTENBIDRAG_TEKST[info.glutenbidrag] ? h('span', { class: 'pille', style: 'background:var(--color-accent-2-100);color:var(--color-accent-2-700)' }, GLUTENBIDRAG_TEKST[info.glutenbidrag].navn) : null),
-            h('div', { style: 'display:flex;gap:12px;font-size:.74rem;color:var(--color-neutral-600);margin-top:4px;font-variant-numeric:tabular-nums;flex-wrap:wrap' },
+            h('div', { style: 'display:flex;gap:12px;font-size:.76rem;color:var(--color-neutral-600);margin-top:4px;font-variant-numeric:tabular-nums;flex-wrap:wrap' },
               tallKnapp('protein', 'Protein', fmt(f.protein, 1) + ' %'),
               tallKnapp('absorpsjon', 'Absorpsjon', fmt(f.absorpsjon * 100, 0) + ' %'),
               tallKnapp('styrke', 'Styrke', f.styrke),
@@ -4611,7 +4701,7 @@ function oppslagMel() {
       const aapenNok = S.meltallInfo && S.meltallInfo.indexOf(f.id) === 0 ? S.meltallInfo.slice(f.id.length) : null;
       if (aapenNok && typeof MELTALL_INFO !== 'undefined' && MELTALL_INFO[aapenNok]) {
         kortEl.appendChild(h('div', { class: 'info-boks' },
-          h('div', { style: 'font-weight:800;font-size:.74rem;margin-bottom:4px' }, MELTALL_INFO[aapenNok].navn),
+          h('div', { style: 'font-weight:800;font-size:.76rem;margin-bottom:4px' }, MELTALL_INFO[aapenNok].navn),
           h('div', { class: 'hjelpetekst', html: MELTALL_INFO[aapenNok].tekst })));
       }
       // plus/minus fra MEL_INFO, ellers notat
@@ -4723,7 +4813,7 @@ function oppslagOrdliste() {
       wrap.appendChild(h('div', { class: 'kort flat' },
         h('div', { style: 'font-weight:700;font-size:.9rem' }, o.ord || o.navn),
         h('div', { class: 'hjelpetekst', style: 'margin-top:3px', html: o.def || o.definisjon || '' }),
-        (se && se.length) ? h('div', { style: 'margin-top:6px;font-size:.74rem;color:var(--color-neutral-600)' },
+        (se && se.length) ? h('div', { style: 'margin-top:6px;font-size:.76rem;color:var(--color-neutral-600)' },
           'Se også: ', ...(Array.isArray(se) ? se : [se]).map((ord, k) => h('span', null,
             k ? ', ' : '',
             h('button', { style: 'background:none;border:none;padding:0;font:inherit;font-size:inherit;color:var(--color-accent-700);font-weight:700;cursor:pointer;text-decoration:underline',
@@ -5593,12 +5683,15 @@ function timerId() { return 't' + Date.now().toString(36) + Math.floor(Math.rand
 let _wakeLock = null;
 async function oppdaterWakeLock() {
   if (!('wakeLock' in navigator)) return;
-  const harTimer = (S.timere || []).length > 0;
+  /* Prosess-skjermen leses med deig på fingrene. Er baket i gang, skal den ikke
+     slukne mellom to steg, enten en timer går eller ikke. */
+  const iGang = S.skjerm === 'prosess' && (S.handlelisteOk || Object.keys(S.stegKvitt || {}).length > 0);
+  const paa = (S.timere || []).length > 0 || iGang;
   try {
-    if (harTimer && !_wakeLock && document.visibilityState === 'visible') {
+    if (paa && !_wakeLock && document.visibilityState === 'visible') {
       _wakeLock = await navigator.wakeLock.request('screen');
       _wakeLock.addEventListener('release', () => { _wakeLock = null; });
-    } else if (!harTimer && _wakeLock) {
+    } else if (!paa && _wakeLock) {
       await _wakeLock.release(); _wakeLock = null;
     }
   } catch (e) { _wakeLock = null; }
@@ -5720,5 +5813,5 @@ try { history.replaceState({ skjerm: S.skjerm }, ''); } catch (e) {}
 /* Testkroken. `flettLogg` er eksponert fordi den er ren og fordi den er den
    viktigste funksjonen i appen å ha dekket: det er den som gjør at bakeloggen
    ikke kan forsvinne i en synk. */
-window.__FB = { rensOppskrift, lagDelelenke, S, render, oppdater, flettLogg, oppskriftAvtrykk, tilSky, startTimer, justerTimer, avbrytTimer };
+window.__FB = { planSomIcs, rensOppskrift, lagDelelenke, S, render, oppdater, flettLogg, oppskriftAvtrykk, tilSky, startTimer, justerTimer, avbrytTimer };
 })();

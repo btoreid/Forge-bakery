@@ -125,7 +125,7 @@ input[type=range] { accent-color: var(--color-accent); }
   position: sticky; top: 0; z-index: 20;
 }
 .topp .kicker {
-  font-size: .68rem; text-transform: uppercase; letter-spacing: .1em;
+  font-size: .75rem; text-transform: uppercase; letter-spacing: .1em;
   color: var(--color-accent-2-700); font-weight: 800;
 }
 .topp h1 {
@@ -138,7 +138,7 @@ input[type=range] { accent-color: var(--color-accent); }
 }
 /* Stegtallet er en etikett foran tittelen, ikke en overskrift over den. */
 .topp h1 .steg-tall {
-  font-family: var(--font-body); font-size: .64rem; font-weight: 800;
+  font-family: var(--font-body); font-size: .68rem; font-weight: 800;
   letter-spacing: .09em; text-transform: uppercase;
   color: var(--color-accent-2-700); background: var(--color-accent-2-100);
   padding: 3px 8px; border-radius: 999px; white-space: nowrap;
@@ -186,7 +186,7 @@ input[type=range] { accent-color: var(--color-accent); }
 }
 @keyframes arkOpp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .regnskap-ark .ark-hank { width: 40px; height: 4px; border-radius: 999px; background: var(--color-neutral-300); margin: 6px auto 10px; }
-.regnskap-ark .ark-tittel { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin-bottom: 6px; }
+.regnskap-ark .ark-tittel { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin-bottom: 6px; }
 /* Historisk deigregnskap åpnet fra en loggpost: samme ark, men forankret i
    bunnen av telefonrammen (Logg har ingen bunnlinje å stå på) og lagt OVER
    bunnmenyen (z 30) — det er et overlegg man lukker, ikke en del av skjermen. */
@@ -220,7 +220,7 @@ input[type=range] { accent-color: var(--color-accent); }
 /* Paret forferment/hoveddeig-tabell: samme ingrediens på samme linje, én kolonne
    per bolle — øyet sammenligner vannrett i stedet for å lete i to lister. */
 :is(.regnskap-ark, .regnskap-ark-flat) .regnskap-par { display: grid; grid-template-columns: auto 1fr 1fr; gap: 5px 14px; font-size: .82rem; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
-:is(.regnskap-ark, .regnskap-ark-flat) .regnskap-par .rp-hode { font-size: .6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--color-neutral-600); text-align: right; }
+:is(.regnskap-ark, .regnskap-ark-flat) .regnskap-par .rp-hode { font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--color-neutral-600); text-align: right; }
 :is(.regnskap-ark, .regnskap-ark-flat) .regnskap-par .rp-lab { color: var(--color-neutral-600); border-bottom: 1px dotted var(--color-neutral-300); padding-bottom: 3px; }
 :is(.regnskap-ark, .regnskap-ark-flat) .regnskap-par b { text-align: right; font-weight: 700; border-bottom: 1px dotted var(--color-neutral-300); padding-bottom: 3px; }
 :is(.regnskap-ark, .regnskap-ark-flat) .regnskap .rad { display: flex; justify-content: space-between; font-size: .82rem; border-bottom: 1px dotted var(--color-neutral-300); padding: 4px 0; font-variant-numeric: tabular-nums; }
@@ -253,9 +253,9 @@ input[type=range] { accent-color: var(--color-accent); }
   flex: 1 1 auto; border: none; background: none; cursor: pointer;
   padding: 8px 3px 10px; min-height: 56px; min-width: 0;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
-  /* .58rem, ikke .64: menyen er åtte punkter, og «Forferment» skal få plass
-     på 390 px uten å klippes. */
-  font-size: .58rem; font-weight: 700; color: var(--color-neutral-600);
+  /* .64rem er det største som gir alle åtte punktene luft på 360 px;
+     de minste telefonene får .58 lenger ned. */
+  font-size: .64rem; font-weight: 700; color: var(--color-neutral-600);
   letter-spacing: -.01em; white-space: nowrap;
 }
 .bunnmeny button .ikon {
@@ -272,7 +272,7 @@ input[type=range] { accent-color: var(--color-accent); }
 }
 .kort.flat { box-shadow: none; }
 .kort-num {
-  font-size: .7rem; text-transform: uppercase; letter-spacing: .08em;
+  font-size: .75rem; text-transform: uppercase; letter-spacing: .08em;
   color: var(--color-neutral-600); font-weight: 800;
   display: flex; align-items: center; gap: 8px;
 }
@@ -315,12 +315,12 @@ input[type=range] { accent-color: var(--color-accent); }
    rendret som naken tekst uten bakgrunn. Denne gir dem pille-utseendet; kortet
    overstyrer med margin-left under. */
 .badge {
-  display: inline-block; font-size: .68rem; font-weight: 800;
+  display: inline-block; font-size: .75rem; font-weight: 800;
   padding: 4px 9px; border-radius: 999px; white-space: nowrap;
   background: var(--color-accent-2-100); color: var(--color-accent-2-700);
 }
 .valgkort .badge {
-  margin-left: auto; flex: 0 0 auto; font-size: .66rem;
+  margin-left: auto; flex: 0 0 auto; font-size: .75rem;
 }
 
 /* ---------- Rutenett 2×2 ---------- */
@@ -329,13 +329,13 @@ input[type=range] { accent-color: var(--color-accent); }
 /* ---------- Skyver ---------- */
 .skyver-topp { display: flex; align-items: baseline; gap: 8px; }
 .skyver-verdi { font-family: var(--font-heading); font-size: 1.6rem; line-height: 1; }
-.skyver-klasse { font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; margin-left: auto; }
+.skyver-klasse { font-size: .75rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; margin-left: auto; }
 input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 .konsekvens {
   margin-top: 8px; font-size: .82rem; line-height: 1.5; color: var(--color-neutral-700);
   background: var(--color-neutral-100); border-radius: var(--radius-md); padding: 10px 12px;
 }
-.konsekvens .merke { font-weight: 800; padding: 2px 8px; border-radius: 999px; font-size: .68rem; margin-right: 6px; }
+.konsekvens .merke { font-weight: 800; padding: 2px 8px; border-radius: 999px; font-size: .75rem; margin-right: 6px; }
 
 /* ---------- Tallfelt med steppere ---------- */
 .stepper { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
@@ -382,7 +382,7 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 .info-boks { background: var(--color-neutral-100); border-radius: var(--radius-md); padding: 12px 13px; margin-top: 10px; }
 .info-linje { display: flex; gap: 10px; margin-top: 8px; }
 .info-linje:first-child { margin-top: 0; }
-.info-linje .etikett { flex: 0 0 52px; font-size: .7rem; font-weight: 800; padding-top: 2px; }
+.info-linje .etikett { flex: 0 0 52px; font-size: .75rem; font-weight: 800; padding-top: 2px; }
 .info-linje .tekst { flex: 1; font-size: .82rem; color: var(--color-neutral-800); line-height: 1.5; }
 
 /* ---------- Meltyperad ---------- */
@@ -390,22 +390,22 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 .melrad:first-child { border-top: none; }
 .melrad .navn { flex: 1; min-width: 0; }
 .melrad .navn .n { font-weight: 600; font-size: .9rem; }
-.melrad .navn .pct { font-size: .74rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
+.melrad .navn .pct { font-size: .75rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
 .melrad .gram { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9rem; }
 
 /* ---------- Steg (Prosess) ---------- */
 .stegkort { background: #fff; border: 1px solid var(--color-neutral-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 10px; }
 .stegkort .hode { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
-.stegkort .nr { flex: 0 0 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font-size: .74rem; font-weight: 800; background: var(--color-neutral-200); color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
+.stegkort .nr { flex: 0 0 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font-size: .75rem; font-weight: 800; background: var(--color-neutral-200); color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
 .stegkort.accent .nr { background: var(--color-accent-100); color: var(--color-accent-700); }
 .stegkort.sage .nr { background: var(--color-accent-2-100); color: var(--color-accent-2-700); }
 .stegkort .navn { flex: 1; min-width: 0; font-weight: 700; font-size: .92rem; }
-.stegkort .kl { font-size: .74rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; text-align: right; }
+.stegkort .kl { font-size: .75rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; text-align: right; }
 .stegkort .kropp { padding: 0 14px 14px; }
 .stegkort .hovedtall { font-family: var(--font-heading); font-size: 1.5rem; line-height: 1.1; }
 .stegkort .hovednote { font-size: .78rem; color: var(--color-neutral-600); margin-bottom: 8px; }
 .instruks { margin-top: 10px; font-size: .84rem; line-height: 1.5; }
-.instruks .lab { font-weight: 800; color: var(--color-accent-700); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; display: block; }
+.instruks .lab { font-weight: 800; color: var(--color-accent-700); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; display: block; }
 .instruks.sjekk .lab { color: var(--color-accent-2-700); }
 
 /* ---------- Framdrift (Prosess) ---------- */
@@ -416,8 +416,8 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 
 /* ---------- Diverse ---------- */
 .tomkort { background: #fff; border: 1px dashed var(--color-neutral-300); border-radius: var(--radius-lg); padding: 15px 16px; }
-.seksjonstittel { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin: 14px 2px 8px; }
-.pille { display: inline-block; font-size: .68rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+.seksjonstittel { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin: 14px 2px 8px; }
+.pille { display: inline-block; font-size: .75rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
 .varsel { background: #f7e9d9; border: 1px solid var(--color-accent-200); color: var(--color-accent-900); border-radius: var(--radius-md); padding: 10px 12px; font-size: .82rem; line-height: 1.45; margin-top: 10px; }
 /* `.varsel` er NØYTRAL info (terrakotta). `.fare` er den ekte problem-tilstanden
    og bruker samme røde sone-språk som resten av appen (.kort.sone-rod, .tillegg-
@@ -446,13 +446,13 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
   border-top: 1.5px dashed var(--color-neutral-400); }
 .krukke-maallinje { position: absolute; left: -2px; right: -2px; height: 0;
   border-top: 2px solid var(--color-accent-2-600); }
-.krukke-maal-tag { position: absolute; right: 0; top: -8px; font-size: .58rem; font-weight: 800;
+.krukke-maal-tag { position: absolute; right: 0; top: -8px; font-size: .68rem; font-weight: 800;
   background: var(--color-accent-2-600); color: #fff; padding: 1px 5px; border-radius: 6px; white-space: nowrap; }
 .krukke-hoyre { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .krukke-metode { font-size: .78rem; line-height: 1.5; color: var(--color-neutral-700); }
 .krukke-ut { margin-top: 8px; font-size: .84rem; line-height: 1.4; min-height: 1.2em; }
 .krukke-ut b { color: var(--color-accent-2-900); font-variant-numeric: tabular-nums; }
-.krukke-note { margin-top: 12px; font-size: .74rem; line-height: 1.5; color: var(--color-neutral-600);
+.krukke-note { margin-top: 12px; font-size: .75rem; line-height: 1.5; color: var(--color-neutral-600);
   border-top: 1px solid var(--color-accent-2-200); padding-top: 10px; }
 
 /* ---------- BAKETIMERE ---------- */
@@ -474,7 +474,7 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
   border: 1px solid var(--color-neutral-300); background: #fff; color: var(--color-neutral-600);
   font-size: 1rem; line-height: 1; cursor: pointer; position: relative; }
 .timer-juster::after, .timer-avbryt::after { content: ''; position: absolute; inset: -4px; }
-.timer-hint { font-size: .74rem; line-height: 1.5; color: var(--color-neutral-700); margin-top: 8px; }
+.timer-hint { font-size: .75rem; line-height: 1.5; color: var(--color-neutral-700); margin-top: 8px; }
 
 /* ---------- Steg-kvittering: sjekkliste, fullført og notat ---------- */
 .sjekkliste { margin-top: 12px; padding: 10px 12px; background: var(--color-accent-2-100);
@@ -518,7 +518,7 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topp-timer-tid { font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums;
   flex: 0 0 auto; color: var(--color-accent-900); }
-.topp-timer-flere { font-size: .7rem; font-weight: 800; color: var(--color-accent-2-700);
+.topp-timer-flere { font-size: .75rem; font-weight: 800; color: var(--color-accent-2-700);
   background: var(--color-accent-2-200); border-radius: 999px; padding: 1px 6px; flex: 0 0 auto; }
 /* Alarmtilstand: rød, og en tydelig «Skru av»-knapp. */
 .topp-timer.alarm { background: #f9e5dd; border-color: #e3b3a8; animation: alarmpuls 1s ease-in-out infinite; }
@@ -578,7 +578,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
 }
 .badge-rund .b1 { font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.badge-rund .b2 { font-size: .5rem; font-weight: 800; letter-spacing: .05em; margin-top: 2px; }
+.badge-rund .b2 { font-size: .62rem; font-weight: 800; letter-spacing: .05em; margin-top: 2px; }
 .badge-grov { background: var(--color-accent-500); color: #fdf6ec; }
 .badge-vann { background: var(--color-neutral-200); color: var(--color-neutral-700); }
 .valgt-merke { margin-left: auto; font-size: .78rem; font-weight: 800; color: var(--color-accent-2-700); white-space: nowrap; }
@@ -588,14 +588,14 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .melrad2.forst { border-top: none; }
 .melrad2 .m-navn { flex: 1; min-width: 0; }
 .melrad2 .m-navn .n { font-weight: 700; font-size: .92rem; }
-.melrad2 .m-navn .sub { font-size: .74rem; color: var(--color-neutral-600); margin-top: 2px; }
+.melrad2 .m-navn .sub { font-size: .75rem; color: var(--color-neutral-600); margin-top: 2px; }
 /* Gramtallet (pillen) og prosenten stables SENTRERT over hverandre — før lå
    kolonnen høyrejustert, så «50 %» havnet under høyre kant av pillen i stedet
    for midt under tallet. */
 .melrad2 .m-tall { text-align: center; }
 .melrad2 .m-tall .gramfelt { text-align: center; }
 .melrad2 .m-tall .g { font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-.melrad2 .m-tall .p { font-size: .72rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.melrad2 .m-tall .p { font-size: .75rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; margin-top: 2px; }
 /* Ingen egen ramme/bakgrunn: innholdet er ALLTID sirkel-ⓘ-ikonet, og en ring
    rundt en sirkel var runding-på-runding (Bjørn 01.08 — mel-radene og
    brødtypene). Ikonet tegner sirkelen selv og fyller hele knappen. */
@@ -611,7 +611,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .tidstepper { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .tidstepper .midt { flex: 1; text-align: center; }
 .tidstepper .kl { font-family: var(--font-heading); font-size: 1.7rem; line-height: 1; }
-.tidstepper .note { font-size: .72rem; color: var(--color-neutral-600); margin-top: 3px; }
+.tidstepper .note { font-size: .75rem; color: var(--color-neutral-600); margin-top: 3px; }
 .tidstepper button { flex: 0 0 48px; min-height: 48px; border-radius: 14px; border: 1px solid var(--color-neutral-300); background: #fff; font-size: 1.3rem; font-weight: 800; color: var(--color-accent-700); cursor: pointer; }
 
 /* Start → ferdig-oppsummering (Tid): begge ender med ukedag og dato */
@@ -624,27 +624,27 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .tid-rad { display: grid; grid-template-columns: 5.6rem minmax(4.4em, auto) 1fr auto;
   align-items: baseline; column-gap: 8px; row-gap: 2px; }
 .tid-merke { grid-column: 1; align-self: center; justify-self: start;
-  font-size: .6rem; font-weight: 800; letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+  font-size: .68rem; font-weight: 800; letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
 .tid-merke.start { background: var(--color-accent-2-100); color: var(--color-accent-2-700); }
 .tid-merke.ferdig { background: var(--color-accent-solid); color: #fdf6ec; }
 .tid-dag { font-weight: 800; font-size: .9rem; white-space: nowrap; }
 .tid-dato { font-weight: 600; font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tid-kl { font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tid-under { grid-column: 2 / -1; font-size: .72rem; color: var(--color-neutral-600); }
-.tid-strek { margin: 6px 0 6px 18px; padding-left: 14px; border-left: 2px dashed var(--color-neutral-300); font-size: .72rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
+.tid-under { grid-column: 2 / -1; font-size: .75rem; color: var(--color-neutral-600); }
+.tid-strek { margin: 6px 0 6px 18px; padding-left: 14px; border-left: 2px dashed var(--color-neutral-300); font-size: .75rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
 .tid-doegn { margin-top: 10px; background: var(--color-accent-2-100); color: var(--color-accent-2-700); border-radius: var(--radius-md); padding: 8px 11px; font-size: .76rem; line-height: 1.4; font-weight: 600; }
 
 /* Eltemaskin-info (Varmebalanse) */
 .maskin-info { margin-top: 10px; background: var(--color-neutral-100); border-radius: var(--radius-md); padding: 11px 12px; }
 .mi-topp { display: flex; align-items: baseline; gap: 8px; }
 .mi-topp b { font-size: .92rem; }
-.mi-frik { margin-left: auto; font-size: .74rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mi-frik { margin-left: auto; font-size: .75rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mi-hva { font-size: .78rem; color: var(--color-neutral-700); line-height: 1.45; margin-top: 5px; }
 .mi-regn { margin-top: 8px; padding: 7px 9px; background: #fff; border: 1px solid var(--color-neutral-200); border-radius: 10px; font-size: .78rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.mi-note { margin-top: 7px; font-size: .74rem; color: var(--color-neutral-600); line-height: 1.45; }
+.mi-note { margin-top: 7px; font-size: .75rem; color: var(--color-neutral-600); line-height: 1.45; }
 .mi-tabell { margin-top: 8px; }
-.mi-rad { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px; font-size: .74rem; font-variant-numeric: tabular-nums; }
-.mi-rad.hode { color: var(--color-neutral-600); font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; }
+.mi-rad { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.mi-rad.hode { color: var(--color-neutral-600); font-weight: 700; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; }
 .mi-rad.paa { background: var(--color-accent-2-100); font-weight: 700; }
 .mi-rad .mi-navn { flex: 1 1 auto; min-width: 0; }
 .mi-rad .mi-tall { flex: 0 0 auto; text-align: right; color: var(--color-neutral-700); }
@@ -657,7 +657,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 .plankort .p-sub { font-size: .78rem; color: var(--color-neutral-600); margin-top: 3px; font-variant-numeric: tabular-nums; }
 .plankort .p-loft { margin-left: auto; text-align: center; flex: 0 0 auto; padding-left: 8px; }
 .plankort .p-loft .v { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; color: var(--color-accent-700); }
-.plankort .p-loft .l { font-size: .56rem; font-weight: 800; letter-spacing: .08em; color: var(--color-neutral-500); }
+.plankort .p-loft .l { font-size: .62rem; font-weight: 800; letter-spacing: .08em; color: var(--color-neutral-500); }
 
 /* ============================================================
    UX-REVIEW-RETTELSER
@@ -733,7 +733,7 @@ svg.kornsvg .s2 { fill: none; stroke: var(--kk); stroke-width: 1; stroke-linecap
 .fart-fase:last-child { border-bottom: none; }
 .fart-fase .ff-nr {
   flex: 0 0 18px; height: 18px; border-radius: 999px; text-align: center; line-height: 18px;
-  background: var(--color-accent-2-100); color: var(--color-accent-2-700); font-weight: 800; font-size: .66rem;
+  background: var(--color-accent-2-100); color: var(--color-accent-2-700); font-weight: 800; font-size: .75rem;
 }
 .fart-fase .ff-fart { font-weight: 800; }
 .fart-fase .ff-min { font-variant-numeric: tabular-nums; color: var(--color-accent-700); font-weight: 800; }
@@ -821,7 +821,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 }
 
 .mi-ukalibrert {
-  color: var(--color-accent-700); font-weight: 800; font-size: .72rem;
+  color: var(--color-accent-700); font-weight: 800; font-size: .75rem;
   background: var(--color-accent-100); border-radius: 999px; padding: 2px 8px;
 }
 .fav-stjerne { color: var(--color-accent-500); margin-left: 5px; }
@@ -847,7 +847,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 }
 .fav-pille {
   display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px;
-  font-size: .58rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
   background: var(--color-accent-100); color: var(--color-accent-700);
   border: 1px solid var(--color-accent-300); vertical-align: 2px;
 }
@@ -862,7 +862,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 .pyrex-valg.paa { background: var(--color-accent-2-100); border-color: var(--color-accent-2-300); }
 .pyrex-valg input { width: 22px; height: 22px; flex: 0 0 22px; margin: 1px 0 0; accent-color: var(--color-accent-2-500); }
 .pyrex-valg b { font-size: .86rem; display: block; }
-.pyrex-valg .pv-under { display: block; font-size: .74rem; color: var(--color-neutral-600); line-height: 1.4; margin-top: 2px; }
+.pyrex-valg .pv-under { display: block; font-size: .75rem; color: var(--color-neutral-600); line-height: 1.4; margin-top: 2px; }
 
 /* ---------- Bilder i bakeloggen ---------- */
 .logg-bilder { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
@@ -1019,3 +1019,22 @@ body:has(> .side) { background: #f5ead8; }
 .side a { color: var(--color-accent-900); }
 .side .tilbake { display: inline-block; padding: 10px 0; text-decoration: none; font-weight: 700; }
 .side .bunn { margin-top: 32px; }
+
+/* ---------- Hevingen i loggen ---------- */
+.hev-valg { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hev-valg button { min-height: 48px; padding: 8px 6px; border: 1px solid var(--color-neutral-300); border-radius: var(--radius-md, 14px); background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.hev-valg b { display: block; font-size: .84rem; }
+.hev-valg span { display: block; font-size: .75rem; line-height: 1.3; margin-top: 2px; }
+.hev-valg button.paa { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; }
+
+/* De minste telefonene: deigregnskapet på én linje, og etiketten over
+   stepperen når de to ikke får plass ved siden av hverandre. */
+@media (max-width: 350px) {
+  .bunnlinje .stripe { font-size: .76rem; letter-spacing: -.01em; }
+  .bunnlinje .stripe .sep { padding: 0; }
+  .ministepper-rad { flex-wrap: wrap; }
+  .ministepper-rad .felt-label { flex: 1 0 100%; }
+  .ministepper-rad .stepper { flex: 1 1 100%; }
+  .hev-valg { grid-template-columns: 1fr; }
+  .bunnmeny button { font-size: .58rem; }
+}
