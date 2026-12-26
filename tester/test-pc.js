@@ -54,6 +54,7 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
   const tilby = () => p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.__spurt = (window.__spurt || 0) + 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); return e.defaultPrevented; });
   ok('ingen knapp uten tilbud', await p.locator('.installer').count() === 0);
   await tilby();
+  ok('installer-knappen ser ut som en hovedknapp', await p.locator('.installer button').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(143, 74, 32)', await p.locator('.installer button').evaluate(e => getComputedStyle(e).backgroundColor));
   await p.click('.installer button'); await p.waitForTimeout(50);
   ok('knappen spør nettleseren og forsvinner', await p.evaluate(() => window.__spurt) === 1 && await p.locator('.installer').count() === 0);
   await p.setViewportSize({ width: 390, height: 844 });
