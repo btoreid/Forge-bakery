@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 require('fs').mkdirSync(__dirname + '/skjermbilder', { recursive: true });
 const fs = require('fs');
 const B = 'http://localhost:8124/';
-const FIL = '/home/user/Forge-bakery/js/data.js';
+const FIL = require('path').join(__dirname, '../js/data.js');
 let feil = 0;
 const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' — ' + e : '')); if (!s) feil++; };
 

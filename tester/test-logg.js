@@ -220,12 +220,12 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
     return !!bl && typeof bl === 'object' && !!bl.id && (bl.data || '').slice(0, 5) === 'data:';
   }));
   // Skyraden skal bære referanser, ikke megabytes: tilSky() stripper data fra
-  // bilder som HAR sti, og beholder den for bilder som ennå ikke er lastet opp.
+  // alle bilder. Et bilde som ikke er lastet opp ennå, meldes som «venter».
   ok('skykopien stripper opplastede bilder', await page.evaluate(() => {
     const k = window.__FB.tilSky({ loggListe: [{ id: 'x', bilder: [
       { id: 'a', data: 'data:image/jpeg;base64,AAA', sti: 'u/a.jpg' },
       { id: 'b', data: 'data:image/jpeg;base64,BBB' }] }] });
-    return !('data' in k.loggListe[0].bilder[0]) && k.loggListe[0].bilder[1].data === 'data:image/jpeg;base64,BBB';
+    return !('data' in k.loggListe[0].bilder[0]) && k.loggListe[0].bilder[1].venter === true && !('data' in k.loggListe[0].bilder[1]);
   }));
   ok('skjemaet er nullstilt etter lagring', await page.evaluate(() => window.__FB.S.lgBrod.length === 0));
   const fkort = page.locator('.kort:has-text("Bak med brødbilde")');

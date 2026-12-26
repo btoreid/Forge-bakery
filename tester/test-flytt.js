@@ -45,7 +45,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
-  ok('supabase-js lastet', await page.evaluate(() => typeof window.supabase !== 'undefined'));
+  ok('Firebase-pakken lastet', await page.evaluate(() => typeof window.FirebaseSDK !== 'undefined'));
   ok('sky-laget lastet', await page.evaluate(() => typeof window.Sky !== 'undefined'));
   await page.click('#bunnmeny button:has-text("Logg")');
   await page.waitForTimeout(300);

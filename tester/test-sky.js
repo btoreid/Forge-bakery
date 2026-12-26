@@ -1,0 +1,221 @@
+/* Innlogging, synk, bilder, tilgangsregler, sletting, overføring og deling, mot Firebase-emulatorene.
+   Kjør først  npm run emulator  i verktoy/ (Auth 9099, Firestore 8080, Storage 9199), så denne.
+   Den gamle Supabase-en etterlignes i testen. Ligger en ekte eksport i FB_EKSPORT, brukes den. */
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const B = 'http://localhost:8123/', PRO = 'demo-forge-bakery';
+const FS = 'http://127.0.0.1:8080/v1/projects/' + PRO + '/databases/(default)/documents/';
+const EIER = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+let feil = 0;
+const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e !== undefined && !s ? ' — ' + JSON.stringify(e) : '')); if (!s) feil++; };
+const vent = async (f, ms = 12000) => { const t = Date.now(); let v; while (Date.now() - t < ms) { try { v = await f(); if (v) return v; } catch (e) {} await new Promise(r => setTimeout(r, 120)); } return v; };
+const dok = async s => { const r = await fetch(FS + s, { headers: EIER }); return r.ok ? r.json() : null; };
+const liste = async s => ((await dok(s + '?pageSize=300')) || {}).documents || [];
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
+
+(async () => {
+  await fetch('http://127.0.0.1:9099/emulator/v1/projects/' + PRO + '/accounts', { method: 'DELETE', headers: EIER });
+  await fetch('http://127.0.0.1:8080/emulator/v1/projects/' + PRO + '/databases/(default)/documents', { method: 'DELETE' });
+  await fetch(FS + 'tilgang?documentId=eier@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: true }, navn: { stringValue: 'Eier' }, lagt: { integerValue: '1' } } }) });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const jsFeil = [];
+  const enhet = async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await c.addInitScript(() => { window.__FB_EMULATOR = true; });
+    const p = await c.newPage();
+    p.on('pageerror', e => jsFeil.push(String(e)));
+    await p.goto(B); await p.waitForSelector('.port');
+    return p;
+  };
+  const inn = (p, id, epost, navn) => p.evaluate(a => Sky._testInnlogging(...a), [id, epost, navn]);
+  const logg = p => p.click('#bunnmeny button:has-text("Logg")');
+  const ro = p => vent(() => p.evaluate(() => Sky.status().tilstand === 'lagret' || Sky.status().tilstand === 'klar'));
+  const S = (p, f, a) => p.evaluate(f, a);
+  const fram = p => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+  console.log('— Innlogging og tilgang —');
+  const a = await enhet();
+  ok('uten konto vises innloggingen', await a.locator('button:has-text("Logg inn med Google")').count() === 1);
+  ok('og ikke appen', await a.locator('#bunnmeny button').count() === 0);
+  const g = await enhet();
+  await inn(g, 'gjest', 'gjest@test.no', 'Gjest');
+  await g.waitForSelector('text=Venter på godkjenning');
+  ok('ukjent konto slipper ikke inn', await g.locator('#bunnmeny button').count() === 0);
+  ok('forespørselen er registrert', !!await vent(async () => (await liste('foresporsler')).length === 1));
+  await inn(a, 'eier', 'Eier@test.no', 'Eier');
+  ok('godkjent konto kommer inn', !!await vent(() => a.locator('#bunnmeny button').count().then(n => n === 8)));
+  const uid = await S(a, () => Sky.bruker().id);
+
+  console.log('— Bak, bilder og synk mellom to enheter —');
+  await vent(() => dok('brukere/' + uid));
+  await S(a, () => { __FB.S.loggListe = [{ id: 'b1000000000001', laget: 1000000000001, endret: 1, navn: 'Første', kar: 7, dato: '1.1.2026', grov: '0', hyd: '75', loft: 80, dose: '1', bilder: [], konto: Sky.bruker().id, oppskrift: __FB.oppskriftAvtrykk() }]; __FB.oppdater(); });
+  ok('baket ligger som eget dokument', !!await vent(async () => (await liste('brukere/' + uid + '/bak')).length === 1));
+  await logg(a);
+  await a.click('button:has-text("Rediger")');
+  await a.setInputFiles('input[aria-label="Velg bilde"]', { name: 'x.png', mimeType: 'image/png', buffer: PNG });
+  const sti = await vent(() => S(a, () => (__FB.S.loggListe[0].bilder[0] || {}).sti));
+  ok('bildet er lastet opp', !!sti, sti);
+  ok('bildedata ligger ikke i databasen', !!await vent(async () => { const t = (await liste('brukere/' + uid + '/bak'))[0].fields.json.stringValue; return t.includes(sti) && !t.includes('data:'); }));
+  await a.click('button:has-text("Ferdig")');
+
+  const b = await enhet();
+  await inn(b, 'eier', 'eier@test.no', 'Eier'); await b.waitForSelector('#bunnmeny button'); await logg(b);
+  ok('enhet to får baket', !!await vent(() => b.locator('.kort:has-text("Første")').count()));
+  ok('og bildet', !!await vent(() => S(b, () => { const i = document.querySelector('.logg-bilde img'); return i && i.src.startsWith('data:image/jpeg'); })));
+  /* Begge loggfører hvert sitt uten å ha sett den andres. */
+  const legg = (p, id, navn) => S(p, ([id, navn]) => { __FB.S.loggListe = __FB.S.loggListe.concat([{ id, laget: +id.slice(1), endret: Date.now(), navn, kar: 5, dato: '2.1.2026', grov: '0', hyd: '70', loft: 80, dose: '1', bilder: [], konto: Sky.bruker().id }]); __FB.oppdater(); }, [id, navn]);
+  await Promise.all([legg(a, 'b1000000000002', 'Fra A'), legg(b, 'b1000000000003', 'Fra B')]);
+  ok('samtidige bak overlever begge', !!await vent(async () => (await liste('brukere/' + uid + '/bak')).length === 3));
+  await ro(a); await ro(b); await fram(a); await fram(b);
+  ok('begge enhetene viser alle tre', !!await vent(async () => await S(a, () => __FB.S.loggListe.length) === 3 && await S(b, () => __FB.S.loggListe.length) === 3));
+  const stempel = async () => (await dok('brukere/' + uid)).fields.oppdatert.integerValue;
+  await a.waitForTimeout(3500);
+  const s1 = await stempel();
+  for (let i = 0; i < 2; i++) { await fram(a); await fram(b); await a.waitForTimeout(1600); }
+  ok('to enheter i ro skriver ikke til hverandre', s1 === await stempel(), [s1, await stempel()]);
+  /* En eldre utgave av samme post skal ikke vinne over en nyere i skyen. */
+  await S(a, () => { __FB.S.loggListe = __FB.S.loggListe.map(x => x.navn === 'Fra A' ? { ...x, notat: 'nyest', endret: Date.now() + 5000 } : x); __FB.oppdater(); });
+  await vent(async () => JSON.stringify(await liste('brukere/' + uid + '/bak')).includes('nyest'));
+  await S(b, () => { __FB.S.loggListe = __FB.S.loggListe.map(x => x.navn === 'Fra A' ? { ...x, notat: 'gammel', endret: Date.now() } : x); __FB.oppdater(); });
+  ok('nyeste redigering vinner, også på enheten som tapte', !!await vent(() => S(b, () => __FB.S.loggListe.find(x => x.navn === 'Fra A').notat === 'nyest')));
+
+  console.log('— Uten nett —');
+  await b.context().setOffline(true);
+  await legg(b, 'b1000000000004', 'Uten nett');
+  ok('appen sier fra at skyen mangler', !!await vent(() => S(b, () => Sky.status().tilstand === 'feil')));
+  await b.click('button:has-text("Logg ut")');
+  ok('utlogging stoppes når loggen ikke er trygg', !!await vent(() => b.locator('text=Du er fortsatt innlogget').count()) && await S(b, () => __FB.S.loggListe.length) === 4);
+  await b.context().setOffline(false);
+  ok('sendes når nettet er tilbake', !!await vent(async () => (await liste('brukere/' + uid + '/bak')).length === 4, 25000));
+
+  console.log('— Slette og hente tilbake —');
+  await fram(a); await vent(() => S(a, () => __FB.S.loggListe.length === 4)); await ro(a);
+  const kortF = a.locator('.kort:has-text("Første")').first();
+  await kortF.locator('button:has-text("Slett")').click();
+  await a.click('button:has-text("Ja, slett")');
+  ok('slettet bak får gravstein, innholdet ligger', !!await vent(async () => { const d = await dok('brukere/' + uid + '/bak/b1000000000001'); return d.fields.slettet.integerValue && d.fields.json.stringValue.includes('Første'); }));
+  await ro(b); await fram(b);
+  ok('borte på den andre enheten', !!await vent(() => S(b, () => !__FB.S.loggListe.some(x => x.navn === 'Første'))));
+  await a.click('button:has-text("Nylig slettet")'); await a.click('button:has-text("Hent tilbake")');
+  ok('hentet tilbake med bildet', !!await vent(() => S(a, () => { const x = __FB.S.loggListe.find(x => x.navn === 'Første'); return x && x.bilder[0].sti; })));
+  const bildeFinnes = () => S(a, async s => { await caches.delete('forgebakery-bilder'); return !!(await Sky.lastNedBilde(s)); }, sti);
+  ok('bildefila finnes fortsatt', await bildeFinnes());
+  await vent(async () => (await liste('brukere/' + uid + '/bak')).length === 5); await fram(b);
+  ok('og på den andre enheten', !!await vent(() => S(b, () => __FB.S.loggListe.some(x => x.navn === 'Første'))));
+
+  console.log('— Reglene: direkte forsøk utenom appen —');
+  const token = p => p.evaluate(() => new Promise(r => { const q = indexedDB.open('firebaseLocalStorageDb'); q.onsuccess = () => { const g = q.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll(); g.onsuccess = () => r(g.result[0].value.stsTokenManager.accessToken); }; }));
+  const [tA, tG] = [await token(a), await token(g)];
+  const gjestUid = await S(g, () => JSON.parse(atob(''.concat('e30='))) && null) || JSON.parse(Buffer.from(tG.split('.')[1], 'base64url')).user_id;
+  const kall = (t, m, s, felt) => fetch(FS + s, { method: m, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: felt ? JSON.stringify({ fields: felt }) : undefined }).then(r => r.status);
+  const innst = { json: { stringValue: '{}' }, oppdatert: { integerValue: '1' } };
+  ok('gjest leser ikke andres data', await kall(tG, 'GET', 'brukere/' + uid) === 403);
+  ok('gjest lister ikke andres bak', await kall(tG, 'GET', 'brukere/' + uid + '/bak') === 403);
+  ok('gjest skriver ikke, heller ikke hos seg selv', await kall(tG, 'PATCH', 'brukere/' + gjestUid, innst) === 403);
+  ok('gjest gir ikke seg selv tilgang', await kall(tG, 'PATCH', 'tilgang/gjest@test.no', { admin: { booleanValue: false }, navn: { stringValue: '' }, lagt: { integerValue: '1' } }) === 403);
+  ok('gjest ser ikke hvem som har tilgang', await kall(tG, 'GET', 'tilgang') === 403);
+  ok('uten innlogging: ingenting', (await fetch(FS + 'brukere/' + uid)).status === 403);
+  ok('eieren kan ikke slette baket for godt', await kall(tA, 'DELETE', 'brukere/' + uid + '/bak/b1000000000002') === 403);
+  ok('eieren kan ikke vekke en gravstein', await kall(tA, 'PATCH', 'brukere/' + uid + '/bak/b1000000000001', { json: { stringValue: '{}' }, endret: { integerValue: '9' }, slettet: { nullValue: null } }) === 403);
+  ok('eller tømme den før 30 dager', await kall(tA, 'PATCH', 'brukere/' + uid + '/bak/b1000000000001?updateMask.fieldPaths=json', { json: { stringValue: '' } }) === 403);
+  ok('ukjente felt avvises', await kall(tA, 'PATCH', 'brukere/' + uid, { ...innst, x: { stringValue: 'y' } }) === 403);
+  ok('for store tekster avvises', await kall(tA, 'PATCH', 'brukere/' + uid, { ...innst, json: { stringValue: 'x'.repeat(500001) } }) === 403);
+  const lag = (t, s, type, n) => fetch('http://127.0.0.1:9199/v0/b/' + PRO + '.appspot.com/o?uploadType=media&name=' + encodeURIComponent(s), { method: 'POST', headers: { Authorization: 'Firebase ' + t, 'Content-Type': type }, body: Buffer.alloc(n) }).then(r => r.status);
+  ok('gjest laster ikke opp bilder', await lag(tG, 'brukere/' + gjestUid + '/x.jpg', 'image/jpeg', 10) === 403);
+  ok('eieren laster ikke opp til andre', await lag(tA, 'brukere/' + gjestUid + '/x.jpg', 'image/jpeg', 10) === 403);
+  ok('bare JPEG', await lag(tA, 'brukere/' + uid + '/x.jpg', 'text/html', 10) === 403);
+  ok('maks 3 MB', await lag(tA, 'brukere/' + uid + '/x.jpg', 'image/jpeg', 3 * 1024 * 1024 + 1) === 403);
+  ok('gjest leser ikke andres bilder', (await fetch('http://127.0.0.1:9199/v0/b/' + PRO + '.appspot.com/o/' + encodeURIComponent('brukere/' + sti) + '?alt=media', { headers: { Authorization: 'Firebase ' + tG } })).status === 403);
+
+  console.log('— Slippe inn og stenge ute —');
+  await a.click('button:has-text("Hvem har tilgang")');
+  await a.click('button:has-text("Slipp inn")');
+  await vent(async () => (await liste('tilgang')).length === 2);
+  await g.click('button:has-text("Prøv igjen")');
+  ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny button').count().then(n => n === 8)));
+  ok('med egen, tom logg', await S(g, () => __FB.S.loggListe.length) === 0);
+  ok('gjesten styrer ikke tilgangen', await S(g, () => Sky.erAdmin()) === false);
+  await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")'); await a.click('button:has-text("Bekreft")');
+  ok('tilgangen er fjernet', !!await vent(async () => (await liste('tilgang')).length === 1));
+  await g.reload();
+  ok('og gjesten er ute igjen', !!await vent(() => g.locator('text=Venter på godkjenning').count()));
+
+  console.log('— Overføring fra den gamle appen —');
+  const rot = process.env.FB_EKSPORT;
+  let gammel, gUid, bildeFil;
+  if (rot) {
+    const e = JSON.parse(fs.readFileSync(path.join(rot, 'supabase.json')));
+    gammel = e.bakerstate[0].state; gUid = e.bakerstate[0].bruker_id; bildeFil = s => fs.readFileSync(path.join(rot, 'b/bakebilder', s));
+  } else {
+    gUid = 'gammel-uid';
+    gammel = { brotype: 'grovbrod', antall: 4, vekt: 800, hyd: 76, favoritter: ['mel:x'], loggSlettet: ['b5'], oppdatert: 5,
+      loggListe: [{ id: 'b1785597300000', navn: 'Gammelt bak', kar: 8, dato: '1.8.2026', grov: '0', hyd: '76', loft: 80, dose: '1', konto: gUid, bilder: [{ id: 'i1', sti: gUid + '/i1.jpg' }], brod: [{ metode: 'x', kommentar: '', bilder: [{ id: 'i2', sti: gUid + '/i2.jpg' }] }] }] };
+    bildeFil = () => PNG;
+  }
+  const gBilder = new Set(); JSON.stringify(gammel.loggListe, (k, v) => { if (v && v.sti) gBilder.add(v.sti); return v; });
+  const n = await enhet(); const skrevet = [];
+  await fetch(FS + 'tilgang?documentId=ny@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: false }, navn: { stringValue: '' }, lagt: { integerValue: '1' } } }) });
+  await n.route('https://*.supabase.co/**', r => {
+    const u = new URL(r.request().url()), m = r.request().method(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: h });
+    if (m !== 'GET') skrevet.push(u.pathname);
+    if (u.pathname.endsWith('/token')) return r.request().postDataJSON().password === 'riktig' ? r.fulfill({ json: { access_token: 't', user: { id: gUid } }, headers: h }) : r.fulfill({ status: 400, json: {}, headers: h });
+    if (u.pathname.includes('/rest/')) return r.fulfill({ json: [{ state: gammel, oppdatert: '2026-10-12T18:19:53Z' }], headers: h });
+    if (u.pathname.includes('/storage/')) return r.fulfill({ body: bildeFil(decodeURIComponent(u.pathname.split('/bakebilder/')[1])), contentType: 'image/jpeg', headers: h });
+    return r.fulfill({ status: 204, headers: h });
+  });
+  await inn(n, 'ny', 'ny@test.no'); await n.waitForSelector('#bunnmeny button'); await ro(n); await logg(n);
+  await vent(() => dok('brukere/' + 'x').then(() => true));
+  await n.click('button:has-text("Hent fra den gamle appen")');
+  await n.fill('input[aria-label="E-post i den gamle appen"]', 'x@y.no');
+  await n.fill('input[aria-label="Passord i den gamle appen"]', 'feil'); await n.click('button:has-text("Hent alt")');
+  ok('feil passord gir forståelig beskjed', !!await vent(() => n.locator('text=Feil e-post eller passord for den gamle kontoen').count()));
+  await n.fill('input[aria-label="Passord i den gamle appen"]', 'riktig'); await n.click('button:has-text("Hent alt")');
+  ok('overføringen melder likt antall', !!await vent(() => n.locator('text=Alt er hentet.').count(), 30000), await n.locator('.innhold').innerText().then(t => t.slice(-700)));
+  const nUid = await S(n, () => Sky.bruker().id);
+  const nBak = (await liste('brukere/' + nUid + '/bak'));
+  const levende = nBak.filter(d => !d.fields.slettet.integerValue).map(d => JSON.parse(d.fields.json.stringValue));
+  const nBilder = new Set(); JSON.stringify(levende, (k, v) => { if (v && v.sti) nBilder.add(v.sti); return v; });
+  ok('bak: ' + gammel.loggListe.length + ' før, ' + levende.length + ' etter', levende.length === gammel.loggListe.length);
+  ok('bilder: ' + gBilder.size + ' før, ' + nBilder.size + ' etter', nBilder.size === gBilder.size);
+  ok('gravsteiner: ' + gammel.loggSlettet.length + ' før, ' + (nBak.length - levende.length) + ' etter', nBak.length - levende.length === gammel.loggSlettet.length);
+  const like = await S(n, async par => { let l = 0; await caches.delete('forgebakery-bilder'); for (const [s, str] of par) { const b = await Sky.lastNedBilde(s); if (b && btoa(String.fromCharCode(...new Uint8Array(await b.arrayBuffer()).slice(0, 5e4))) === str) l++; } return l; },
+    [...gBilder].map(s => [nUid + '/' + s.split('/')[1], bildeFil(s).subarray(0, 5e4).toString('base64')]));
+  ok('bildeinnholdet er likt byte for byte: ' + like, like === gBilder.size);
+  const nS = await S(n, () => JSON.parse(JSON.stringify(__FB.S)));
+  ok('favorittene er med: ' + nS.favoritter.length, gammel.favoritter.every(f => nS.favoritter.includes(f.includes(':') ? f : 'mel:' + f)));
+  ok('innstillingene er med', nS.hyd === gammel.hyd && nS.antall === gammel.antall);
+  const uten = p => { const { bilder, brod, konto, ...r } = p; return JSON.stringify(Object.entries(r).sort()); };
+  ok('bakene er ellers uendret', gammel.loggListe.every(p => levende.some(q => uten(p) === uten(q))));
+  ok('ingenting skrevet til den gamle skyen', skrevet.every(s => s.startsWith('/auth/')), skrevet);
+
+  console.log('— Sikkerhetskopi med bilder —');
+  const [ned] = await Promise.all([n.waitForEvent('download'), n.click('button:has-text("Last ned kopi")')]);
+  const fil = path.join(require('os').tmpdir(), 'fb-kopi.json'); await ned.saveAs(fil);
+  const kopi = JSON.parse(fs.readFileSync(fil));
+  ok('kopien har alle bildene', Object.keys(kopi._bilder).length === gBilder.size, Object.keys(kopi._bilder).length);
+  await a.setInputFiles('input[aria-label="Velg sikkerhetskopi"]', fil); await a.click('button:has-text("Bare bakene")');
+  ok('hentet inn på en annen konto, med bilder', !!await vent(() => S(a, u => { const l = __FB.S.loggListe; return l.length >= 5 && JSON.stringify(l).split('"sti":"' + u).length > 2 && !JSON.stringify(l).includes('"data":'); }, uid)));
+  ok('bakene som var der, er der fortsatt', await S(a, () => ['Første', 'Fra A', 'Fra B', 'Uten nett'].every(x => __FB.S.loggListe.some(p => p.navn === x))));
+
+  console.log('— Dele en oppskrift —');
+  const lenke = await S(a, () => __FB.lagDelelenke('Søndagsbrød', { ...__FB.oppskriftAvtrykk(), hyd: 81, antall: 3 }));
+  ok('lenka er kort nok til en melding', lenke.length < 900, lenke.length);
+  const d = await enhet(); await d.goto(lenke); await d.reload();
+  ok('kan leses uten innlogging', !!await vent(() => d.locator('h2:has-text("Søndagsbrød")').count()) && await d.locator('text=Mel totalt').count() === 1);
+  await a.goto(lenke); await a.reload(); await a.waitForSelector('button:has-text("Bak denne")'); await a.click('button:has-text("Bak denne")');
+  ok('«Bak denne» legger den inn', await S(a, () => __FB.S.hyd === 81 && __FB.S.antall === 3) && !a.url().includes('#'));
+  await d.goto(B + '#oppskrift=zabcdef'); await d.reload();
+  ok('ødelagt lenke gir beskjed', !!await vent(() => d.locator('text=Lenka er ufullstendig').count()));
+  const ren = await S(d, () => __FB.rensOppskrift({ brotype: 'grovbrod', antall: 2, vekt: 1e9, hyd: 70, loggListe: [1], stekeProfil: '<img src=x>', heveplan: [{ navn: 'x', timer: 'a', miljo: 1 }] }));
+  ok('ugyldige verdier slipper ikke inn', ren === null);
+
+  console.log('— Utlogging —');
+  await logg(a); await ro(a); await a.click('button:has-text("Logg ut")');
+  ok('loggen er borte fra enheten', !!await vent(() => a.locator('button:has-text("Logg inn med Google")').count()) && await S(a, () => __FB.S.loggListe.length) === 0);
+  ok('og bildene i mellomlageret', await S(a, () => caches.has('forgebakery-bilder')) === false);
+  ok('ingen JS-feil', !jsFeil.length, jsFeil);
+  await browser.close();
+  console.log(feil ? '\n' + feil + ' TESTER RØDE' : '\nALLE TESTER GRØNNE');
+  process.exit(feil ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

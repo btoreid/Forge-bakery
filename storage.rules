@@ -1,0 +1,15 @@
+rules_version = '2';
+// Bilder: bare eieren, bare godkjente kontoer, bare JPEG under 3 MB.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /brukere/{uid}/{navn} {
+      function min() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true
+          && firestore.exists(/databases/(default)/documents/tilgang/$(request.auth.token.email.lower()));
+      }
+      allow get, delete: if min();
+      allow create, update: if min() && navn.matches('^[A-Za-z0-9_-]{1,60}[.]jpg$')
+        && request.resource.size < 3 * 1024 * 1024 && request.resource.contentType == 'image/jpeg';
+    }
+  }
+}

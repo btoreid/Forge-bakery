@@ -1,0 +1,14 @@
+{
+  "name": "forge-bakery-verktoy",
+  "private": true,
+  "description": "Byggehjelp. Selve appen er statisk og trenger ikke noe herfra for å kjøre.",
+  "scripts": {
+    "sdk": "esbuild firebase-inngang.js --bundle --minify --format=iife --global-name=FirebaseSDK --target=es2020 --legal-comments=none --outfile=../js/vendor/firebase.js",
+    "bygg": "node bygg.js",
+    "emulator": "firebase emulators:start --project demo-forge-bakery --config ../firebase.json --only auth,firestore,storage"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "firebase": "13.5.1"
+  }
+}

@@ -1,0 +1,56 @@
+rules_version = '2';
+// Bare godkjente Google-kontoer slipper inn, og hver bruker når bare sine egne data.
+// tilgang/{epost} legges inn av en admin. Den første admin-en legges inn for hånd i Firebase-konsollen.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function google() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com' && request.auth.token.email_verified == true;
+    }
+    function minEpost() { return request.auth.token.email.lower(); }
+    function godkjent() { return google() && exists(/databases/$(db)/documents/tilgang/$(minEpost())); }
+    function admin() { return godkjent() && get(/databases/$(db)/documents/tilgang/$(minEpost())).data.admin == true; }
+    function tekst(v, n) { return v is string && v.size() <= n; }
+
+    match /tilgang/{epost} {
+      allow get: if (google() && epost == minEpost()) || admin();
+      allow list: if admin();
+      // En admin kan ikke lage flere admin-er eller endre seg selv, så en stjålet økt ikke kan låse ute eieren.
+      allow create, update: if admin() && epost != minEpost() && epost == epost.lower() && epost.size() <= 200
+        && request.resource.data.keys().hasOnly(['admin', 'navn', 'lagt'])
+        && request.resource.data.admin == false && tekst(request.resource.data.navn, 100) && request.resource.data.lagt is int
+        && (resource == null || resource.data.admin == false);
+      allow delete: if admin() && epost != minEpost() && resource.data.admin == false;
+    }
+    match /foresporsler/{uid} {
+      allow create: if google() && request.auth.uid == uid && !godkjent()
+        && request.resource.data.keys().hasOnly(['epost', 'navn', 'laget'])
+        && request.resource.data.epost == minEpost() && tekst(request.resource.data.navn, 100) && request.resource.data.laget is int;
+      allow read, delete: if admin();
+    }
+    match /maskinkalibrering/{maskin} {
+      allow read: if godkjent();
+      allow write: if admin() && request.resource.data.keys().hasOnly(['friksjon', 'deigvekt', 'oppdatert'])
+        && request.resource.data.friksjon is number && request.resource.data.friksjon > 0 && request.resource.data.friksjon < 10
+        && (request.resource.data.deigvekt == null || request.resource.data.deigvekt is number)
+        && request.resource.data.oppdatert is int && maskin.size() <= 40;
+    }
+    match /brukere/{uid} {
+      function min() { return godkjent() && request.auth.uid == uid; }
+      allow get: if min();
+      // Ingen sletting fra appen: innstillinger og bak kan bare endres.
+      allow create, update: if min() && request.resource.data.keys().hasOnly(['json', 'oppdatert'])
+        && tekst(request.resource.data.json, 500000) && request.resource.data.oppdatert is int;
+
+      match /bak/{id} {
+        allow read: if min();
+        allow create, update: if min() && id.size() <= 200
+          && request.resource.data.keys().hasOnly(['json', 'endret', 'slettet'])
+          && tekst(request.resource.data.json, 300000) && request.resource.data.endret is int
+          && (request.resource.data.slettet == null || request.resource.data.slettet is int)
+          // Et slettet bak blir aldri levende igjen, og innholdet kan først tømmes etter 30 dager.
+          && (resource == null || resource.data.slettet == null || (request.resource.data.slettet == resource.data.slettet
+            && (request.resource.data.json == resource.data.json || resource.data.slettet < request.time.toMillis() - 2592000000)));
+      }
+    }
+  }
+}

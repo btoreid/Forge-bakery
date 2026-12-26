@@ -1,0 +1,30 @@
+name: Legg ut Forge Bakery på Firebase
+# Uten nøkkel: GitHub logger inn med Workload Identity Federation, og bare dette repoet slipper til.
+# Den gamle siden på GitHub Pages (master) berøres ikke.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-bzr6z3]
+    paths: ["index.html", "sw.js", "manifest.webmanifest", "css/**", "js/**", "icons/**", "verktoy/**", "*.rules", "firebase.json", ".github/workflows/deploy.yml"]
+permissions:
+  contents: read
+  id-token: write
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node verktoy/bygg.js
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: forge-bakery
+          workload_identity_provider: projects/539437906249/locations/global/workloadIdentityPools/github/providers/forge-bakery
+          service_account: github-deploy@forge-bakery.iam.gserviceaccount.com
+      - run: npx --yes firebase-tools@14 deploy --only firestore:rules,storage,hosting --project forge-bakery --non-interactive
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: "Bildelageret: hvem som kan hente, og 30 dagers angrefrist på slettede filer"
+        run: >
+          gcloud storage buckets update gs://forge-bakery.firebasestorage.app
+          --cors-file=verktoy/lager-cors.json --versioning --lifecycle-file=verktoy/lager-livslop.json

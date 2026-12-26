@@ -1,258 +1,403 @@
 /* ============================================================
-   FORGE BAKERY — SKY (innlogging + synk)
+   FORGE BAKERY — SKY (innlogging + synk mot Firebase)
    ============================================================
-   Appen er 100 % statisk (GitHub Pages) og kan ikke lagre noe selv. Denne fila
-   snakker derfor rett fra nettleseren til Supabase, som holder både innlogging
-   og data.
-
    Prinsippet er «lokalt først»:
-     - localStorage er fortsatt sannheten mens du bruker appen. Alt virker
-       offline og uten konto, nøyaktig som før.
-     - Er du innlogget, speiles tilstanden opp til skyen etter hver endring
-       (debounced), og hentes ned ved innlogging.
-     - Konflikt løses på `oppdatert` (ms): nyeste vinner. Med én bruker og én
-       app er det tilstrekkelig — og forutsigbart.
+     - localStorage er sannheten mens appen brukes. Alt virker uten nett.
+     - Er man innlogget, speiles endringene til Firestore, og hentes ned
+       ved innlogging og når appen hentes fram igjen.
 
-   `anon`-nøkkelen ligger åpent her MED VILJE: den er laget for frontend-kode.
-   Sikkerheten ligger i Row Level Security på serveren (se SUPABASE.md), som
-   sier at en rad bare kan leses/skrives av eieren.
+   Slik ligger dataene:
+     brukere/{uid}               innstillingene (JSON-tekst) + `oppdatert`
+     brukere/{uid}/bak/{id}      ETT dokument per bak: json, endret, slettet
+     maskinkalibrering/{maskin}  delte målinger
+     tilgang/{epost}             hvem som får bruke appen ({admin, navn})
+     foresporsler/{uid}          noen har logget inn og venter på tilgang
+     Storage: brukere/{uid}/{bilde}.jpg
 
-   API-et ut mot app-v2.js er bevisst smalt:
-     Sky.klar()      — er sky konfigurert i det hele tatt?
-     Sky.bruker()    — innlogget bruker, eller null
-     Sky.status()    — {tilstand, tekst} for visning
-     Sky.paaEndring(cb) — kalles når status endrer seg (app-v2 re-tegner)
-     Sky.registrer/loggInn/loggUt/glemtPassord
-     Sky.hentNed()   — hent tilstanden fra skyen (returnerer objekt eller null)
-     Sky.lagreOpp(S) — speil tilstanden opp (debounced, stille)
+   Hver bak er et eget dokument med vilje: to enheter som logger hvert sitt bak
+   skriver da aldri over hverandre, og et bak kan ikke forsvinne fordi en annen
+   enhet mangler det. Fravær sletter ingenting. Bare en gravstein
+   (`loggSlettet`) gjør det, og da ligger innholdet igjen i 30 dager.
+
+   Hvem som får lese og skrive hva, avgjøres av firestore.rules og
+   storage.rules. Det som står her er bare til visning.
    ============================================================ */
 (function () {
 'use strict';
 
-/* Prosjektet ditt hos Supabase. Publishable/anon-nøkkelen er offentlig. */
-const SUPABASE_URL = 'https://xoripdwbghqlzbgxkfps.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_Ix7fTZ50hAco3SBAUAKeqA_TcgI5XIE';
-const TABELL = 'bakerstate';
+const F = window.FirebaseSDK;
+const ANGREFRIST = 30 * 24 * 3600 * 1000;
+const BILDECACHE = 'forgebakery-bilder';
+const TILGANG_LAGER = 'forgebakery.v2.tilgang';
 
-let klient = null;
-let bruker = null;
-/* Er den lagrede økten sjekket ennå?
-   `getSession()` er ASYNKRON, så `bruker` er null i de første hundredelene etter
-   oppstart — også for en som er innlogget. Uten dette flagget rakk appen å tegne
-   innloggingsporten før økten var gjenopprettet, og hvert eneste åpne blinket
-   innom påloggingsskjermen. */
+let auth = null, db = null, lager = null;
+let konto = null;               // innlogget hos Google (kan mangle tilgang)
+let tilgang = null;             // null = ukjent | {ok, admin}
 let sesjonSjekket = false;
 let sisteFeil = null;
 let synkStatus = 'av';          // av | klar | synker | lagret | feil
-const lyttere = [];
+const lyttere = [], foreldetLyttere = [];
+
+/* Det vi vet ligger i skyen: brukes til å sende bare det som er endret. */
+let kjentInnst = null, kjentBak = new Map();
 
 function varsle() { lyttere.forEach(f => { try { f(); } catch (e) {} }); }
+const epostId = e => String(e || '').trim().toLowerCase();
 
 function init() {
-  if (typeof supabase === 'undefined' || !supabase.createClient) return;
-  if (!SUPABASE_URL || !SUPABASE_ANON) return;
+  if (!F || !window.FB_CONFIG) return;
+  const lokalt = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const emu = lokalt && window.__FB_EMULATOR;
+  if (location.protocol === 'file:') return;
   try {
-    klient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    const app = F.initializeApp(emu ? Object.assign({}, window.FB_CONFIG, { projectId: 'demo-forge-bakery', storageBucket: 'demo-forge-bakery.appspot.com' }) : window.FB_CONFIG);
+    auth = F.initializeAuth(app, {
+      persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence],
+      popupRedirectResolver: F.browserPopupRedirectResolver
     });
-  } catch (e) { klient = null; sesjonSjekket = true; return; }
-  // Gjenopprett en tidligere økt (persistSession) og følg innlogging/utlogging.
-  klient.auth.getSession().then(({ data }) => {
-    bruker = (data && data.session && data.session.user) || null;
-    if (bruker) synkStatus = 'klar';
+    db = F.getFirestore(app);
+    lager = F.getStorage(app);
+    lager.maxOperationRetryTime = lager.maxUploadRetryTime = 20000;
+    if (emu) {
+      F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+      F.connectStorageEmulator(lager, '127.0.0.1', 9199);
+      window.Sky._testInnlogging = (sub, email, navn) => F.signInWithCredential(auth,
+        F.GoogleAuthProvider.credential(JSON.stringify({ sub, email, name: navn || sub, email_verified: true })));
+    }
+  } catch (e) { auth = null; sesjonSjekket = true; return; }
+
+  /* Henger nettet, skal ingen bli stående på oppstartsbildet. */
+  setTimeout(() => { if (!sesjonSjekket) { sesjonSjekket = true; varsle(); } }, 6000);
+  F.onAuthStateChanged(auth, async u => {
+    const foer = konto && konto.uid;
+    konto = u || null;
+    if (!konto || konto.uid !== foer) { kjentInnst = null; kjentBak = new Map(); tilgang = null; stoppKo(); }
+    if (!konto) { synkStatus = 'av'; sesjonSjekket = true; varsle(); return; }
+    synkStatus = 'klar';
+    /* Tilgangen huskes, så appen åpner uten nett. Den sjekkes likevel hver gang. */
+    const husket = lesTilgang(konto.uid);
+    if (husket) { tilgang = husket; sesjonSjekket = true; varsle(); }
+    await sjekkTilgang();
     sesjonSjekket = true;
-    varsle();
-  }).catch(() => { sesjonSjekket = true; varsle(); });
-  /* Sikkerhetsnett: henger nettet, løser `getSession()` seg aldri — og appen
-     ville stått på splash-skjermen i det uendelige. Etter 4 sekunder slipper vi
-     brukeren videre til innloggingsskjemaet, som i det minste er noe hen kan
-     gjøre noe med. Er økten gyldig og kommer inn etterpå, tegnes appen straks. */
-  setTimeout(() => { if (!sesjonSjekket) { sesjonSjekket = true; varsle(); } }, 4000);
-  klient.auth.onAuthStateChange((_hendelse, sesjon) => {
-    sesjonSjekket = true;
-    const foer = bruker && bruker.id;
-    bruker = (sesjon && sesjon.user) || null;
-    if (!bruker) synkStatus = 'av';
-    else if (bruker.id !== foer) synkStatus = 'klar';
     varsle();
   });
 }
 
-/* ---------- Feilmeldinger på norsk ---------- */
-function norsk(feil) {
-  const m = String((feil && feil.message) || feil || '').toLowerCase();
-  if (m.includes('invalid login')) return 'Feil e-post eller passord.';
-  if (m.includes('email not confirmed')) return 'E-posten er ikke bekreftet ennå — sjekk innboksen.';
-  if (m.includes('already registered') || m.includes('already been registered')) return 'Denne e-posten har allerede en konto. Logg inn i stedet.';
-  if (m.includes('password should be at least')) return 'Passordet må ha minst 6 tegn.';
-  if (m.includes('rate limit') || m.includes('too many')) return 'For mange forsøk — vent litt og prøv igjen.';
-  if (m.includes('failed to fetch') || m.includes('networkerror')) return 'Får ikke kontakt med skyen. Er du på nett? Appen virker fint videre lokalt.';
-  // To ulike ordlyder for samme sak: Postgres sier «relation … does not exist»,
-  // mens PostgREST svarer «Could not find the table 'public.bakerstate' in the
-  // schema cache» (PGRST205). Bare den første var dekket, så den vanligste
-  // varianten slapp gjennom som rå engelsk tekst uten å si hva man skal gjøre.
-  if (m.includes('bucket not found')) {
-    return 'Bildebøtta «bakebilder» finnes ikke ennå. Kjør Storage-SQL-en fra SUPABASE.md i Supabase → SQL Editor, så lastes bildene opp. Alt vises fortsatt lokalt i mellomtiden.';
+/* ---------- Tilgang ---------- */
+function lesTilgang(uid) {
+  try { const o = JSON.parse(localStorage.getItem(TILGANG_LAGER)); return o && o.uid === uid && o.ok ? { ok: true, admin: !!o.admin } : null; }
+  catch (e) { return null; }
+}
+async function sjekkTilgang() {
+  if (!konto) return;
+  const uid = konto.uid;
+  try {
+    const d = await F.getDoc(F.doc(db, 'tilgang', epostId(konto.email)));
+    if (!konto || konto.uid !== uid) return;
+    sisteFeil = null;
+    tilgang = { ok: d.exists(), admin: d.exists() && d.data().admin === true };
+    try {
+      if (tilgang.ok) localStorage.setItem(TILGANG_LAGER, JSON.stringify({ uid, ok: true, admin: tilgang.admin }));
+      else localStorage.removeItem(TILGANG_LAGER);
+    } catch (e) {}
+    if (!tilgang.ok) meldInteresse();
+  } catch (e) {
+    /* Bare et vellykket oppslag kan ta tilgangen fra noen. Nettglipp og en
+       midlertidig stengt sky skal ikke låse folk ute av sine egne data. */
+    if (!tilgang) sisteFeil = norsk(e);
   }
-  if ((m.includes('relation') && m.includes('does not exist')) ||
-      m.includes('could not find the table') || m.includes('schema cache')) {
-    return 'Databasetabellen «bakerstate» finnes ikke ennå. Kjør SQL-en fra SUPABASE.md i Supabase → SQL Editor, så virker synken. Alt du gjør lagres lokalt i mellomtiden.';
-  }
-  return (feil && feil.message) ? feil.message : 'Ukjent feil.';
+  varsle();
+}
+async function meldInteresse() {
+  try {
+    await F.setDoc(F.doc(db, 'foresporsler', konto.uid),
+      { epost: epostId(konto.email), navn: String(konto.displayName || '').slice(0, 100), laget: Date.now() });
+  } catch (e) {}                    // finnes allerede, eller uten nett
+}
+async function proevIgjen() { sisteFeil = null; await sjekkTilgang(); }
+const erAdmin = () => !!(bruker() && tilgang.admin);
+async function hentTilganger() {
+  if (!erAdmin()) return { feil: 'Bare den som styrer appen kan se dette.' };
+  try {
+    const [t, f] = await Promise.all([F.getDocs(F.collection(db, 'tilgang')), F.getDocs(F.collection(db, 'foresporsler'))]);
+    const godkjente = t.docs.map(d => ({ epost: d.id, navn: d.data().navn || '', admin: d.data().admin === true }));
+    const har = new Set(godkjente.map(g => g.epost));
+    return { godkjente, venter: f.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => !har.has(x.epost)) };
+  } catch (e) { return { feil: norsk(e) }; }
+}
+async function giTilgang(epost, navn, sporsmalId) {
+  const id = epostId(epost);
+  if (!/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(id)) return { feil: 'Skriv en gyldig e-postadresse.' };
+  try {
+    await F.setDoc(F.doc(db, 'tilgang', id), { admin: false, navn: String(navn || '').slice(0, 100), lagt: Date.now() });
+    if (sporsmalId) await F.deleteDoc(F.doc(db, 'foresporsler', sporsmalId)).catch(() => {});
+    return {};
+  } catch (e) { return { feil: norsk(e) }; }
+}
+async function avslaa(sporsmalId) {
+  try { await F.deleteDoc(F.doc(db, 'foresporsler', sporsmalId)); return {}; } catch (e) { return { feil: norsk(e) }; }
+}
+/* Dataene til personen røres ikke: får hen tilgang igjen, er alt der. */
+async function fjernTilgang(epost) {
+  try { await F.deleteDoc(F.doc(db, 'tilgang', epostId(epost))); return {}; } catch (e) { return { feil: norsk(e) }; }
 }
 
-/* ---------- Kontohandlinger ---------- */
-async function registrer(epost, passord) {
-  if (!klient) return { feil: 'Sky er ikke konfigurert.' };
-  const { data, error } = await klient.auth.signUp({ email: epost, password: passord });
-  if (error) return { feil: norsk(error) };
-  // Med e-postbekreftelse på får vi bruker uten sesjon — da må hen sjekke e-post.
-  if (data && data.user && !data.session) return { melding: 'Konto opprettet. Sjekk e-posten din og bekreft adressen før du logger inn.' };
-  return { melding: 'Konto opprettet og innlogget.' };
+/* ---------- Feilmeldinger på norsk ---------- */
+function norsk(feil) {
+  const k = String((feil && feil.code) || ''), m = String((feil && feil.message) || feil || '');
+  if (/popup-closed|cancelled-popup|user-cancelled/.test(k)) return 'Innloggingen ble avbrutt.';
+  if (/popup-blocked/.test(k)) return 'Nettleseren stoppet innloggingsvinduet. Tillat sprettoppvinduer for denne siden, og prøv igjen.';
+  if (/unauthorized-domain/.test(k)) return 'Denne nettadressen er ikke godkjent for innlogging.';
+  if (/too-many-requests/.test(k)) return 'For mange forsøk. Vent litt og prøv igjen.';
+  if (/network|unavailable|retry-limit|deadline|cancelled$/.test(k) || /failed to fetch|networkerror|load failed/i.test(m) || navigator.onLine === false)
+    return 'Får ikke kontakt med skyen. Alt du gjør, ligger trygt på denne enheten og sendes når du har nett.';
+  if (/permission-denied|unauthorized$|unauthenticated/.test(k)) return 'Skyen slipper deg ikke til akkurat nå. Alt du gjør, ligger trygt på denne enheten.';
+  if (/resource-exhausted|quota/.test(k)) return 'Skyen har nådd dagens grense. Alt du gjør, ligger trygt på denne enheten og sendes senere.';
+  return 'Noe gikk galt mot skyen' + (k ? ' (' + k + ')' : '') + '.';
 }
-async function loggInn(epost, passord) {
-  if (!klient) return { feil: 'Sky er ikke konfigurert.' };
-  const { error } = await klient.auth.signInWithPassword({ email: epost, password: passord });
-  if (error) return { feil: norsk(error) };
-  return { melding: 'Innlogget.' };
+
+/* ---------- Konto ---------- */
+async function loggInnGoogle() {
+  if (!auth) return { feil: 'Innlogging virker ikke i denne nettleseren.' };
+  try {
+    const p = new F.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    await F.signInWithPopup(auth, p);
+    return {};
+  } catch (e) { return { feil: norsk(e) }; }
 }
 async function loggUt() {
-  if (!klient) return;
-  await klient.auth.signOut();
-}
-async function glemtPassord(epost) {
-  if (!klient) return { feil: 'Sky er ikke konfigurert.' };
-  const { error } = await klient.auth.resetPasswordForEmail(epost, { redirectTo: location.href });
-  if (error) return { feil: norsk(error) };
-  return { melding: 'Vi har sendt deg en e-post for å sette nytt passord.' };
+  stoppKo();
+  try { localStorage.removeItem(TILGANG_LAGER); } catch (e) {}
+  try { await caches.delete(BILDECACHE); } catch (e) {}
+  if (auth) await F.signOut(auth);
 }
 
 /* ---------- Delt maskinkalibrering ----------
-   Friksjonstallene i appen er klasseanslag. Én ekte måling er mer verdt enn
-   tabellen, og skal komme alle med samme maskin til gode — derfor en egen,
-   delt tabell i stedet for å gjemme målingen i eierens egen rad.
-
-   SKRIVETILGANGEN ligger i databasen, ikke her: RLS slipper bare gjennom
-   e-posten som eier repoet (se SUPABASE.md). Klienten kan altså ikke lyve seg
-   til å publisere — `kanPublisere()` under er bare til å skjule en knapp som
-   likevel ville blitt avvist. */
-const EIER_EPOST = 'bjorn@medthings.no';
-function kanPublisere() {
-  return !!(bruker && String(bruker.email || '').toLowerCase() === EIER_EPOST);
-}
+   Friksjonstallene i appen er klasseanslag. Én ekte måling skal komme alle med
+   samme maskin til gode. Alle med tilgang leser, bare admin skriver (reglene). */
 async function hentKalibreringer() {
-  if (!klient || !bruker) return null;
-  const { data, error } = await klient.from('maskinkalibrering').select('maskin_id, friksjon, deigvekt, oppdatert');
-  // Feiler den (tabellen finnes ikke ennå), skal appen gå videre på anslagene.
-  if (error || !Array.isArray(data)) return null;
-  const ut = {};
-  data.forEach(rad => { if (rad && rad.maskin_id) ut[rad.maskin_id] = rad; });
-  return ut;
-}
-async function lagreKalibrering(maskinId, friksjon, deigvekt) {
-  if (!klient || !bruker) return { feil: 'Ikke innlogget.' };
-  const { error } = await klient.from('maskinkalibrering')
-    .upsert({ maskin_id: maskinId, friksjon, deigvekt, oppdatert: new Date().toISOString() },
-            { onConflict: 'maskin_id' });
-  if (error) return { feil: norsk(error) };
-  return { melding: 'Kalibreringen er delt.' };
-}
-
-/* ---------- Bilder i Storage ----------
-   Bildene er FILER, ikke rader: base64 i bakerstate-JSON-en blåste opp raden
-   som lastes opp ved hver endring, og localStorage var eneste ekte lager
-   (Bjørn 02.08: «det gir ikke mening å bare ha dem i cache»). Bøtta
-   `bakebilder` (privat, RLS per bruker-mappe — se SUPABASE.md) holder
-   originalene; tilstanden bærer bare stien. */
-const BOTTE = 'bakebilder';
-async function lastOppBilde(sti, blob) {
-  if (!klient || !bruker) return { feil: 'Ikke innlogget.' };
-  const { error } = await klient.storage.from(BOTTE).upload(sti, blob, { contentType: 'image/jpeg', upsert: true });
-  if (error) return { feil: norsk(error) };
-  return {};
-}
-async function lastNedBilde(sti) {
-  if (!klient || !bruker) return null;
+  if (!bruker()) return null;
   try {
-    const { data, error } = await klient.storage.from(BOTTE).download(sti);
-    return (error || !data) ? null : data;          // Blob
+    const s = await F.getDocs(F.collection(db, 'maskinkalibrering'));
+    const ut = {};
+    s.docs.forEach(d => { const x = d.data(); ut[d.id] = { maskin_id: d.id, friksjon: x.friksjon, deigvekt: x.deigvekt, oppdatert: x.oppdatert }; });
+    return ut;
   } catch (e) { return null; }
 }
-/* Fjerning er beste-forsøk: feiler den (offline), ligger fila igjen som
-   foreldreløs i bøtta — kjedelig, men ufarlig, og bedre enn å blokkere
-   slettingen i appen på et nettverkskall. */
+async function lagreKalibrering(maskinId, friksjon, deigvekt) {
+  if (!bruker()) return { feil: 'Ikke innlogget.' };
+  try {
+    await F.setDoc(F.doc(db, 'maskinkalibrering', maskinId), { friksjon: +friksjon, deigvekt: deigvekt == null ? null : +deigvekt, oppdatert: Date.now() });
+    return { melding: 'Kalibreringen er delt.' };
+  } catch (e) { return { feil: norsk(e) }; }
+}
+
+/* ---------- Bilder ----------
+   `sti` er «uid/bilde.jpg». Hentede bilder legges i nettleserens Cache Storage,
+   så loggen viser dem uten nett og uten å laste dem ned på nytt. */
+const fil = sti => F.ref(lager, 'brukere/' + sti);
+const cacheNokkel = sti => location.origin + '/_bilder/' + sti;
+async function huskBilde(sti, blob) {
+  try { const c = await caches.open(BILDECACHE); await c.put(cacheNokkel(sti), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })); } catch (e) {}
+}
+async function lastOppBilde(sti, blob) {
+  if (!bruker()) return { feil: 'Ikke innlogget.' };
+  try {
+    const svar = await F.uploadBytes(fil(sti), blob, { contentType: 'image/jpeg', cacheControl: 'private, max-age=31536000' });
+    await huskBilde(sti, blob);
+    return { bytes: svar.metadata.size };
+  } catch (e) { return { feil: norsk(e) }; }
+}
+async function lastNedBilde(sti) {
+  if (!bruker()) return null;
+  try { const t = await (await caches.open(BILDECACHE)).match(cacheNokkel(sti)); if (t) return await t.blob(); } catch (e) {}
+  try {
+    const b = await F.getBlob(fil(sti));
+    await huskBilde(sti, b);
+    return b;
+  } catch (e) { return null; }
+}
+/* Beste forsøk: feiler det, ligger fila igjen. Bøtta tar vare på slettede
+   filer i 30 dager (versjonering), så et feiltrykk kan rettes. */
 async function slettBilder(stier) {
-  if (!klient || !bruker || !Array.isArray(stier) || !stier.length) return;
-  try { await klient.storage.from(BOTTE).remove(stier); } catch (e) {}
+  if (!bruker() || !Array.isArray(stier)) return;
+  for (const s of stier) {
+    try { await F.deleteObject(fil(s)); } catch (e) {}
+    try { await (await caches.open(BILDECACHE)).delete(cacheNokkel(s)); } catch (e) {}
+  }
 }
 
-/* ---------- Data opp og ned ---------- */
+/* ---------- Data ned ---------- */
+const bakRef = id => F.doc(db, 'brukere', konto.uid, 'bak', encodeURIComponent(id));
+const innstRef = () => F.doc(db, 'brukere', konto.uid);
+function lesJson(t) { try { return JSON.parse(t); } catch (e) { return null; } }
+
+/* Svarer {state, oppdatert}, null når skyen er tom, eller {feil}. Et mislykket
+   leseforsøk må aldri se ut som en tom sky. */
 async function hentNed() {
-  if (!klient || !bruker) return null;
-  const { data, error } = await klient.from(TABELL).select('state, oppdatert').eq('bruker_id', bruker.id).maybeSingle();
-  // Skill mellom «leseforsøket feilet» og «det ligger ingenting der». Begge ga
-  // før null, og kalleren tolket null som tomt og lastet opp sin egen tilstand —
-  // altså kunne et nettverksglipp eller en RLS-hikke overskrive historikken i
-  // skyen med det enheten tilfeldigvis hadde lokalt.
-  if (error) { sisteFeil = norsk(error); synkStatus = 'feil'; varsle(); return { feil: sisteFeil }; }
-  if (!data || !data.state) return null;
-  return { state: data.state, oppdatert: data.oppdatert };
+  if (!bruker()) return null;
+  const uid = konto.uid;
+  try {
+    const [inn, bak] = await Promise.all([F.getDoc(innstRef()), F.getDocs(F.collection(db, 'brukere', uid, 'bak'))]);
+    if (!konto || konto.uid !== uid) return { feil: 'Kontoen ble byttet.' };
+    kjentBak = new Map();
+    const loggListe = [], loggSlettet = [];
+    bak.docs.forEach(d => {
+      const x = d.data(), id = decodeURIComponent(d.id);
+      kjentBak.set(id, x);
+      if (x.slettet) { loggSlettet.push(id); return; }
+      const post = lesJson(x.json);
+      if (post) loggListe.push(post);
+    });
+    kjentInnst = inn.exists() ? inn.data() : null;
+    if (synkStatus === 'feil') synkStatus = 'klar';
+    sisteFeil = null;
+    if (!kjentInnst && !kjentBak.size) return null;
+    return { state: Object.assign({}, kjentInnst && lesJson(kjentInnst.json), { loggListe, loggSlettet }),
+      oppdatert: kjentInnst ? kjentInnst.oppdatert : 0 };
+  } catch (e) { sisteFeil = norsk(e); synkStatus = 'feil'; varsle(); return { feil: sisteFeil }; }
 }
 
-let tidsavbrudd = null, venterState = null;
-/* Debouncet opplasting: en skyver som dras gir mange lagringer i sekundet, og
-   hver av dem skal ikke bli en nettverksrunde. */
+/* Slettede bak som fortsatt kan hentes tilbake. */
+function slettede() {
+  const ut = [];
+  kjentBak.forEach((x, id) => {
+    if (!x.slettet || !x.json || Date.now() - x.slettet > ANGREFRIST) return;
+    const post = lesJson(x.json);
+    if (post) ut.push({ id, post, slettet: x.slettet, dagerIgjen: Math.max(1, Math.ceil((x.slettet + ANGREFRIST - Date.now()) / 86400000)) });
+  });
+  return ut.sort((a, b) => b.slettet - a.slettet);
+}
+/* Etter 30 dager tømmes innholdet. Gravsteinen blir stående, ellers kunne en
+   enhet som har ligget i skuffen gjenopplive posten. Svarer med postene som
+   ble tømt, så appen kan rydde bilder ingen andre poster bruker. */
+async function ryddSlettede() {
+  if (!bruker()) return [];
+  const tomt = [];
+  for (const [id, x] of kjentBak) {
+    if (!x.slettet || !x.json || Date.now() - x.slettet <= ANGREFRIST) continue;
+    const ny = Object.assign({}, x, { json: '' });
+    try { await F.setDoc(bakRef(id), ny); tomt.push(lesJson(x.json)); kjentBak.set(id, ny); } catch (e) { break; }
+  }
+  return tomt.filter(Boolean);
+}
+
+/* ---------- Data opp ---------- */
+let tidsavbrudd = null, venterState = null, paaGang = null;
+function stoppKo() { if (tidsavbrudd) clearTimeout(tidsavbrudd); tidsavbrudd = null; venterState = null; }
 function lagreOpp(S) {
-  if (!klient || !bruker) return;
+  if (!bruker()) return;
   venterState = S;
   if (tidsavbrudd) clearTimeout(tidsavbrudd);
   tidsavbrudd = setTimeout(skyv, 1200);
 }
+function endringer(S) {
+  const inn = {};
+  Object.keys(S).forEach(k => { if (k !== 'loggListe' && k !== 'loggSlettet') inn[k] = S[k]; });
+  const ut = [], json = JSON.stringify(inn);
+  if (!kjentInnst || kjentInnst.json !== json) ut.push({ innst: { json, oppdatert: +S.oppdatert || Date.now() } });
+  const doed = new Set(S.loggSlettet || []);
+  (S.loggListe || []).forEach(p => {
+    if (!p || !p.id || doed.has(p.id)) return;
+    const j = JSON.stringify(p), k = kjentBak.get(p.id);
+    if (k && (k.slettet || k.json === j)) return;
+    ut.push({ id: p.id, bak: { json: j, endret: +p.endret || 0, slettet: null } });
+  });
+  doed.forEach(id => {
+    const k = kjentBak.get(id);
+    if (!k || !k.slettet) ut.push({ id, bak: { json: (k && k.json) || '', endret: (k && k.endret) || 0, slettet: Date.now() } });
+  });
+  return ut;
+}
+/* Hvert dokument leses og skrives i samme transaksjon, og en nyere utgave i
+   skyen blir aldri overskrevet. Finnes en, får appen beskjed om å hente ned. */
+async function sendBolk(bolk) {
+  const refs = bolk.map(e => e.innst ? innstRef() : bakRef(e.id));
+  return F.runTransaction(db, async t => {
+    const naa = await Promise.all(refs.map(r => t.get(r)));
+    const skrevet = []; let foreldet = false;
+    bolk.forEach((e, i) => {
+      const x = naa[i].exists() ? naa[i].data() : null;
+      if (e.innst) {
+        if (x && x.oppdatert > e.innst.oppdatert) { foreldet = true; return; }
+        t.set(refs[i], e.innst); skrevet.push(e); return;
+      }
+      let ny = e.bak;
+      if (x && x.slettet) { foreldet = !ny.slettet; return; }
+      if (ny.slettet) ny = Object.assign({}, x || ny, { slettet: ny.slettet });
+      else if (x && x.endret > ny.endret) { foreldet = true; return; }
+      t.set(refs[i], ny); skrevet.push({ id: e.id, bak: ny });
+    });
+    return { skrevet, foreldet };
+  });
+}
 async function skyv() {
   tidsavbrudd = null;
-  if (!klient || !bruker || !venterState) return;
-  const nyttState = venterState; venterState = null;
-  synkStatus = 'synker'; varsle();
-  /* Stempelet er ENDRINGSTID (statens eget `oppdatert`), ikke opplastingstid.
-     Med opplastingstid så en uendret enhet som pushet en no-op «nyere» ut enn
-     enheten med ekte, upushede endringer — og «nyeste vinner» rullet så de
-     ekte endringene tilbake (release-review 01.08). */
-  const naar = isFinite(nyttState && nyttState.oppdatert) && nyttState.oppdatert > 0
-    ? new Date(nyttState.oppdatert) : new Date();
-  const rad = { bruker_id: bruker.id, state: nyttState, oppdatert: naar.toISOString() };
-  const { error } = await klient.from(TABELL).upsert(rad, { onConflict: 'bruker_id' });
-  if (error) {
-    sisteFeil = norsk(error); synkStatus = 'feil';
-    /* Feilet push skal IKKE miste køen: legg tilstanden tilbake og prøv igjen
-       om en stund — før lå endringen bare lokalt til neste tastetrykk. */
-    if (!venterState) { venterState = nyttState; tidsavbrudd = setTimeout(skyv, 15000); }
-  }
-  else { sisteFeil = null; synkStatus = 'lagret'; }
+  if (paaGang) { await paaGang; if (!venterState) return; }
+  if (!bruker() || !venterState) return;
+  const S = venterState; venterState = null;
+  paaGang = (async () => {
+    const uid = konto.uid;
+    synkStatus = 'synker'; varsle();
+    try {
+      const alt = endringer(S);
+      let foreldet = false;
+      for (let i = 0; i < alt.length; i += 50) {
+        const svar = await sendBolk(alt.slice(i, i + 50));
+        if (!konto || konto.uid !== uid) return;
+        svar.skrevet.forEach(e => { if (e.innst) kjentInnst = e.innst; else kjentBak.set(e.id, e.bak); });
+        foreldet = foreldet || svar.foreldet;
+      }
+      sisteFeil = null; synkStatus = 'lagret';
+      if (foreldet) setTimeout(() => foreldetLyttere.forEach(f => { try { f(); } catch (e) {} }), 0);
+    } catch (e) {
+      if (!konto || konto.uid !== uid) return;
+      sisteFeil = norsk(e); synkStatus = 'feil';
+      // Køen mistes ikke: prøv igjen om litt.
+      if (!venterState) { venterState = S; tidsavbrudd = setTimeout(skyv, 15000); }
+    }
+  })();
+  await paaGang; paaGang = null;
   varsle();
 }
-/* Tvungen, ventende lagring — brukes før utlogging så siste endring ikke tapes. */
+/* Tvungen lagring som kan ventes på: før utlogging og ved «Synk nå». */
 async function skyvNaa(S) {
   if (S) venterState = S;
   if (tidsavbrudd) { clearTimeout(tidsavbrudd); tidsavbrudd = null; }
   await skyv();
 }
+/* Telefonen legges bort rett etter en endring: send det som venter nå. */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && venterState && tidsavbrudd) { clearTimeout(tidsavbrudd); skyv(); }
+});
+addEventListener('online', () => {
+  if (konto && !(tilgang && tilgang.ok)) sjekkTilgang();
+  if (venterState) { if (tidsavbrudd) clearTimeout(tidsavbrudd); skyv(); }
+});
 
+function bruker() {
+  return konto && tilgang && tilgang.ok ? { id: konto.uid, email: konto.email, navn: konto.displayName || '', admin: tilgang.admin } : null;
+}
 function status() {
-  if (!klient) return { tilstand: 'ukonfigurert', tekst: 'Sky er ikke satt opp i denne versjonen.' };
-  if (!bruker) return { tilstand: 'utlogget', tekst: 'Ikke innlogget — data ligger kun i denne nettleseren.' };
-  const t = { klar: 'Synkes til skyen', synker: 'Lagrer …', lagret: 'Lagret i skyen', feil: 'Synk feilet: ' + (sisteFeil || ''), av: 'Av' }[synkStatus];
-  return { tilstand: synkStatus, tekst: t, epost: bruker.email };
+  if (!auth) return { tilstand: 'ukonfigurert', tekst: 'Skyen er ikke tilgjengelig i denne nettleseren.' };
+  if (!konto) return { tilstand: 'utlogget', tekst: 'Ikke innlogget.' };
+  if (!bruker()) return tilgang ? { tilstand: 'venter', tekst: 'Venter på godkjenning', epost: konto.email }
+    : { tilstand: 'ukjent', tekst: sisteFeil || 'Sjekker tilgangen …', epost: konto.email };
+  const t = { klar: 'Synkes til skyen', synker: 'Lagrer …', lagret: 'Lagret i skyen', feil: sisteFeil || 'Synken feilet.', av: 'Av' }[synkStatus];
+  return { tilstand: synkStatus, tekst: t, epost: konto.email, navn: konto.displayName || '' };
 }
 
-init();
 window.Sky = {
-  klar: () => !!klient,
-  bruker: () => bruker,
+  klar: () => !!auth, bruker, status, erAdmin, proevIgjen,
   sesjonSjekket: () => sesjonSjekket,
-  status, paaEndring: cb => lyttere.push(cb),
-  registrer, loggInn, loggUt, glemtPassord,
-  kanPublisere, hentKalibreringer, lagreKalibrering,
-  hentNed, lagreOpp, skyvNaa,
+  paaEndring: cb => lyttere.push(cb), paaForeldet: cb => foreldetLyttere.push(cb),
+  loggInnGoogle, loggUt,
+  hentTilganger, giTilgang, avslaa, fjernTilgang,
+  kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
+  hentNed, lagreOpp, skyvNaa, slettede, ryddSlettede,
   lastOppBilde, lastNedBilde, slettBilder
 };
+init();
 })();

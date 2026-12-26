@@ -15,7 +15,8 @@ const SUITER = [
   ['test-pyrex', 'Pyrex i ovnen: 260 °C kun for kloke-oppsettet'],
   ['test-flytt', 'Inngangene: rota = V2, index-v1 = V1, videresending'],
   ['test-pwa', 'PWA: manifest, ikoner, service worker, offline'],
-  ['test-cache', 'Cache: refresh gir ny kode uten tømming']
+  ['test-cache', 'Cache: refresh gir ny kode uten tømming'],
+  ['test-sky', 'Firebase: tilgang, synk, bilder, overføring, deling (krever emulatorene)']
 ];
 
 function vent(url, forsok = 40) {

@@ -1,0 +1,25 @@
+# Forge Bakery på Firebase
+
+Prosjekt `forge-bakery`, adresse https://forge-bakery.web.app. Den gamle utgaven (GitHub Pages fra `master` + Supabase, se `SUPABASE.md`) står urørt ved siden av.
+
+## Slik henger det sammen
+- `js/sky.js` er det eneste laget som snakker med Firebase. Datamodellen står øverst i fila.
+- `js/gammel.js` leser fra den gamle Supabase-kontoen. Den skriver aldri dit.
+- `firestore.rules` og `storage.rules` avgjør hvem som får gjøre hva. Appen skjuler bare knapper.
+- `verktoy/bygg.js` lager `dist/` med bare filene appen trenger, og stempler versjonen.
+- `js/vendor/firebase.js` bygges med `npm install && npm run sdk` i `verktoy/`.
+
+## Tilgang
+En Google-konto slipper inn når `tilgang/{epost}` finnes (små bokstaver). Den som har `admin: true`, godkjenner andre i appen under Logg. Den første admin-en legges inn for hånd i Firebase-konsollen; appen kan ikke lage flere.
+
+## Trygghet mot tap
+- Hvert bak er et eget dokument. At et bak mangler på en enhet, sletter ingenting.
+- Slettede bak kan hentes tilbake i 30 dager. Reglene stopper tømming før det.
+- En nyere utgave i skyen blir aldri overskrevet av en eldre.
+- Firestore kopieres daglig, og bøtta tar vare på slettede og overskrevne filer i 30 dager.
+
+## Utlegging
+`.github/workflows/deploy.yml` legger ut uten lagret nøkkel (Workload Identity Federation).
+
+## Test
+`npm run emulator` i `verktoy/`, så `node tester/kjor-alle.js`. `FB_EKSPORT=<mappe>` bruker en ekte eksport i overføringstesten. Eksporter er private og skal ikke inn i repoet.

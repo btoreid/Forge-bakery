@@ -154,6 +154,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
     page.click('button:has-text("Hent inn kopi")')
   ]);
   await velger2.setFiles(kopiSti);
+  await page.click('button:has-text("Bare bakene")');
   await page.waitForTimeout(500);
   ok('kopien gjenopprettet loggen med bilde', await page.locator('.kort:has-text("Testbak med bilde") img').count() === 1);
   await page.screenshot({ path: SHOT('r3-logg') });

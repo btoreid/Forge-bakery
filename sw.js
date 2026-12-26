@@ -38,31 +38,19 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-/* v4: ikonfilene fikk nye navn (`…-v2.png`).
-   Å bytte innholdet i en fil med samme navn er ikke nok for et ikon: Android
-   cacher appikonet ved INSTALLASJON, og både service workeren og manifestet
-   pekte på den gamle URL-en. Nytt filnavn er den eneste veien som treffer alle
-   tre. Versjonen heves for å rydde bort den gamle cachen med de gamle ikonene. */
-/* v10: timer-varselet sender med timer-id-en, så et trykk på varselet skrur av
-   alarmen for nettopp den timeren (ikke bare åpner steget). */
-/* v11 (release-review 01.08): V1-filene (index-v1.html, css/style.css,
-   js/app.js) stemples nå også — V1 deler data.js/engine.js med V2, og uten
-   stempling kunne V1 kjøre i opptil 10 min (max-age=600) med NY motor og
-   GAMMEL app.js etter en deploy: nøyaktig cache-skjevheten denne workeren ble
-   bygget for å fjerne. Fontene og maskable-ikonet inn i skallet, så installert
-   app offline ikke faller tilbake på systemfont. */
-const VERSJON = 'forgebakery-v11';
+const VERSJON = 'forgebakery-fb1';
+/* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
+const BILDECACHE = 'forgebakery-bilder';
 
 /* Filene HTML-en laster, og som derfor skal versjonsstemples. */
 const APPFILER = [
   'css/fonts.css', 'css/style-v2.css',
-  'js/vendor/supabase.js', 'js/data.js', 'js/engine.js', 'js/sky.js', 'js/app-v2.js',
-  // V1 (frossen, men live på index-v1.html og deler motorfilene over)
-  'css/style.css', 'js/app.js'
+  'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js',
+  'js/sky.js', 'js/gammel.js', 'js/app-v2.js', 'js/start.js'
 ];
 
-/* Appskallet — nok til at appen starter uten nett. */
-const SKALL = ['./', 'index.html', 'index-v1.html',
+/* Appskallet: nok til at appen starter uten nett. */
+const SKALL = ['./', 'index.html',
   'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/maskable-512-v2.png', 'icons/apple-touch-icon-v2.png',
   'css/fonts/caprasimo-latin.woff2', 'css/fonts/caprasimo-latinext.woff2',
   'css/fonts/figtree-latin.woff2', 'css/fonts/figtree-latinext.woff2',
@@ -90,7 +78,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(navn => Promise.all(navn.filter(n => n !== VERSJON).map(n => caches.delete(n))))
+      .then(navn => Promise.all(navn.filter(n => n !== VERSJON && n !== BILDECACHE).map(n => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
@@ -119,7 +107,6 @@ async function stempleFor(sti) {
 /* Navigasjon: hent index.html ferskt og stemple alle appfil-URL-ene i den. */
 async function navigasjon(req) {
   let svar;
-  // Offline: prøv den EKSAKTE siden først (index-v1.html skal få V1, ikke rota).
   try { svar = await ferskt(req.url); }
   catch (e) { return (await caches.match(req)) || (await caches.match(absolutt('./'))); }
   if (!svar.ok) return svar;
@@ -130,12 +117,13 @@ async function navigasjon(req) {
     // Bare eksakte src="…"/href="…"-treff, så vi ikke rører tekst i kommentarer.
     if (v) html = html.split('"' + f + '"').join('"' + f + '?v=' + v + '"');
   }
-  const h = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
+  /* Sikkerhetshodene (CSP m.m.) må følge med over i svaret vi bygger selv. */
+  const h = new Headers(svar.headers);
+  ['content-encoding', 'content-length'].forEach(k => h.delete(k));
+  h.set('Content-Type', 'text/html; charset=utf-8');
   const ut = new Response(html, { status: 200, headers: h });
-  // V1-navigasjoner caches under SIN url — å legge dem på rot-nøkkelen ville
-  // servert V1-HTML som forside neste gang man var uten nett.
-  const nokkel = new URL(req.url).pathname.endsWith('index-v1.html') ? req.url : absolutt('./');
-  caches.open(VERSJON).then(c => c.put(nokkel, ut.clone()));
+  const kopi = ut.clone();
+  caches.open(VERSJON).then(c => c.put(absolutt('./'), kopi));
   return ut;
 }
 
@@ -164,9 +152,11 @@ self.addEventListener('notificationclick', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET') return;                        // POST/PATCH til Supabase: rør ikke
+  if (req.method !== 'GET') return;                        // skriving til skyen: rør ikke
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;         // supabase.co og alt annet eksternt
+  if (url.origin !== self.location.origin) return;         // skyen og alt annet eksternt
+
+  if (url.pathname.startsWith('/__/')) return;             // Firebase sine egne sider
 
   if (req.mode === 'navigate') { e.respondWith(navigasjon(req)); return; }
 
