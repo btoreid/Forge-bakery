@@ -344,6 +344,12 @@ const CP = { mel: 1.81, vann: 4.181, forferment100: 2.99, fro: 2.0 };
 /* spiralHjemme = 1,0: Bjørns eget anslag for Ooni Halo Pro (01.08.2026, står
    til kalibrering er gjort) — klasseanslaget 0,40 ga «veldig feile tall» på
    hans kraftige maskin. Holdes i synk med MASKIN_INFO i data.js. */
+/* Planene kaller kaldhevingen «utbakt i kurv». Hever man i brødform eller uten
+   form, skal trinnet si det. Et navn brukeren selv har skrevet, røres ikke. */
+function trinnNavn(tr, form) {
+  if (tr.navn !== 'Kaldheving, utbakt i kurv') return tr.navn;
+  return form === 'form' ? 'Kaldheving i brødformen' : form === 'ingen' ? 'Kaldheving, ferdig formet' : tr.navn;
+}
 const FRIKSJON = { hand: 0.15, planet: 0.6, spiral: 0.4, spiralHjemme: 1.0, spiralProff: 1.0 };
 
 function vanntemperatur(o) {
@@ -1932,7 +1938,7 @@ function kjede(state, r, ferdigMs) {
        vannet du får (og under null — som er is, ikke vann; Bjørn 01.08).
        Rekker ikke vannet alene, står det som egen NB-rad med hva deigen
        faktisk lander på. */
-    hoved: grader(state.startTemp ?? 24, 1), hovedNote: 'deigtemp ut av maskinen', sideK: 'Vann inn',
+    hoved: grader(state.startTemp ?? 24, 1), hovedNote: state.maskin === 'hand' ? 'deigtemp etter elting' : 'deigtemp ut av maskinen', sideK: 'Vann inn',
     sideV: grader(r.vannTempMulig, 1) + (r.vannForKaldt ? ' (kaldest du får)' : ''),
     /* ALT som går i bollen under eltingen — inkludert smakstilleggene, som før
        ikke var nevnt på noe steg i det hele tatt (honning-funnet, Bjørn 01.08),
@@ -1977,7 +1983,7 @@ function kjede(state, r, ferdigMs) {
              med hele resten av eltingen til å fordele seg (Bjørn 01.08). */
           (autoMin > 0 ? 'Stopp ved 60–75 % glutenutvikling — IKKE full vindusrute.'
                        : 'Tilsett saltet når deigen har samlet seg, etter 2–3 minutter — da har melet fått drikke først, og saltet får resten av eltingen på å fordele seg. Stopp ved 60–75 % glutenutvikling — IKKE full vindusrute.'),
-    sjekk: 'Deigen slipper bollen, men er fortsatt litt klissete. Dømm på deigen, ikke på klokka.', veie: true
+    sjekk: (state.maskin === 'hand' ? 'Deigen er smidig og slipper benken' : 'Deigen slipper bollen') + ', men er fortsatt litt klissete. Dømm på deigen, ikke på klokka.', veie: true
   });
 
   // 4..n · Gjæringstrinnene fra planen (L-09: andel av doseProfil)
@@ -1987,7 +1993,7 @@ function kjede(state, r, ferdigMs) {
     const andel = dose / doseSum * 100;
     const tt = trinnTider[i];
     steg.push({
-      id: 'trinn-' + i, navn: tr.navn, tid: tt.start, varighet: (tr.timer || 0) * 60,
+      id: 'trinn-' + i, navn: trinnNavn(tr, state.form), tid: tt.start, varighet: (tr.timer || 0) * 60,
       tone: kaldt ? 'sage' : 'accent',
       // «Andel av HOVEDDEIGENS gjæring»: doseProfil dekker ikke forfermentens egen
       // gjæring, så tallet er andel av hoveddeigens trinn, ikke av all gjæring

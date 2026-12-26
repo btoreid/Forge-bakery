@@ -1519,7 +1519,7 @@ function tegnDeigen(r) {
          normal en. */
       h('div', { style: 'font-size:.74rem;color:var(--color-neutral-600);margin-top:6px' },
         r.grovAndel < 0.01
-          ? 'Anbefalt ' + gradTxt(anb) + ' % for et frittstående brød på siktet butikkmel.'
+          ? 'Anbefalt ' + gradTxt(anb) + ' % for ' + (r.erBrodform ? 'brød i brødform' : r.medLokk ? 'brød i gryte med lokk' : 'et frittstående brød') + ' på siktet butikkmel.'
           : 'Anbefalt ' + gradTxt(anb) + ' % for melblandingen din — grovt mel og fullkorn suger mer vann enn siktet hvete, så 74 % ville gitt en stram, tørr deig her.'),
       anbefaltKnapp(S.hyd, anb, v => { S.hyd = v; oppdater(); }, ' %'),
       guideEl,
@@ -2271,7 +2271,7 @@ function tegnHeveplan(r) {
         h('span', { class: 'pille', style: kaldt ? 'background:var(--color-accent-2-100);color:var(--color-accent-2-700)'
           : svalt ? 'background:var(--color-neutral-200);color:var(--color-neutral-700)'
           : 'background:var(--color-accent-100);color:var(--color-accent-700)' }, kaldt ? 'kaldt' : svalt ? 'svalt' : 'varmt'),
-        h('input', { type: 'text', value: tr.navn, 'aria-label': 'Trinnnavn', style: 'flex:1;border:none;background:none;font:inherit;font-weight:700;font-size:.86rem;min-width:0', onblur: e => redigerTrinn(i, 'navn', e.target.value) }),
+        h('input', { type: 'text', value: trinnNavn(tr, S.form), 'aria-label': 'Navn på trinnet', style: 'flex:1;border:none;background:none;font:inherit;font-weight:700;font-size:.86rem;min-width:0', onblur: e => { if (e.target.value !== trinnNavn(tr, S.form)) redigerTrinn(i, 'navn', e.target.value); } }),
         trinn.length > 1 ? h('button', { class: 'info-knapp', 'aria-label': 'Fjern trinn', onClick: () => fjernTrinn(i) }, '×') : null),
       // Timer og Miljø UNDER hverandre, ikke side ved side: to felt på delt
       // bredde ble trange på 390 px, og etikettene fløt sammen med naboens tall.
@@ -2290,7 +2290,7 @@ function tegnHeveplan(r) {
       h('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.78rem;color:var(--color-neutral-700);cursor:pointer' },
         h('input', { type: 'checkbox', checked: tr.utbakt ? 'checked' : null, style: 'width:20px;height:20px;accent-color:var(--color-accent-500)',
           onchange: e => redigerTrinn(i, 'utbakt', e.target.checked) }),
-        'Utbakt i hevekurv (formet emne, ikke bulk i boks)'),
+        (S.form === 'form' ? 'Ferdig formet i brødformen' : 'Utbakt i hevekurv') + ' (formet emne, ikke bulk i boks)'),
       /* En kaldheving på minutter er ikke en kaldheving — deigen rekker knapt å
          begynne nedkjølingen (tau er 3–5 timer for en boks). Vindu-fittingen kan
          klemme trinnet dit; da skal appen SI det, ikke servere «0,3 t på kjøl»
@@ -2412,7 +2412,7 @@ function vannGuide(hyd, anb, tak, r) {
     : 'frittstående brød';
   if (hyd <= s.stramt) return 'Stramt: fast deig som er lett å håndtere og forme, men tettere krumme med mindre uregelmessige hull. Trygt for nybegynnere og grovt mel.';
   if (hyd <= s.trygt) return 'Trygt: deigen holder formen godt, gir jevn krumme og reiser seg villig. Et godt utgangspunkt før du skrur oppover.';
-  if (hyd <= s.vindu) return 'I vinduet: her ligger de fleste ' + oppsett + ' på denne melblandingen — åpen, saftig krumme uten at deigen flyter ut. Krever litt stø hånd i formingen.';
+  if (hyd <= s.vindu) return 'I vinduet: her ligger de fleste ' + oppsett + ' på denne melblandingen — åpen, saftig krumme uten at deigen flyter ut.' + (r && r.erBrodform ? '' : ' Krever litt stø hånd i formingen.');
   if (hyd <= s.lost) return 'Løst: våt, klissete deig som gir stor, hullete krumme og sprø skorpe — men den vil helst støttes av form eller kurv, og trenger sterkt mel.';
   return 'Over taket: mer vann enn denne melblandingen holder på, så deigen flyter ut i stedet for å reise seg. Bruk form, brett ofte under heving, og regn med tettere bunn.';
 }
@@ -2737,14 +2737,19 @@ function fartFaser(faser, totalMin) {
    Regnestykket er (etter − før) / minutter, og ingenting mer. Det ligger her og
    ikke i engine.js fordi det ikke er en modell — det er en divisjon på to tall
    brukeren nettopp har lest av. */
+let _kalibAapen = false;
 function tegnKalibrering(r) {
-  if (S.friksjonKalibrert && S.maskin === 'egen') return null;
+  if (S.maskin === 'hand' || (S.friksjonKalibrert && S.maskin === 'egen')) return null;
+  /* Fire målefelt midt i tidsplanen er for mye for den som bare vil bake.
+     Boksen åpnes av den som vil måle, og står åpen når målingen er i gang. */
+  if (!_kalibAapen && !Object.keys(S.kalib || {}).length && S.maskin !== 'egen')
+    return h('button', { class: 'btn-ghost', style: 'margin-top:8px;min-height:44px;font-size:.82rem', onClick: () => { _kalibAapen = true; render(); } }, 'Har du steketermometer? Mål din egen maskin ›');
   const k = S.kalib || {};
   const sett = (nokkel, v) => { S.kalib = Object.assign({}, S.kalib, { [nokkel]: v }); oppdater(); };
   const boks = h('div', { class: 'kort', style: 'margin-top:12px;background:var(--color-accent-2-100)' },
     h('div', { class: 'kort-num' }, 'Kalibrer maskinen din'),
     h('div', { class: 'hjelpetekst', style: 'margin-top:4px' },
-      'Tallene i lista er anslag for maskinTYPEN — for Ooni Halo Pro finnes ingen produsentoppgitt verdi. Mål din egen én gang, så treffer vanntemperaturen resten av tiden.'));
+      'Tallene i lista er anslag for maskintypen, ikke for akkurat din. Mål din egen én gang, så treffer vanntemperaturen resten av tiden.'));
 
   /* Protokollen måler ETTER sammenblanding, ikke før.
      Første utgave ba om «deigtemp før elting», og det finnes ikke: før maskinen
@@ -2846,7 +2851,7 @@ function maskinInfoPanel(r) {
         ? h('span', { class: 'mi-frik' }, 'målt ' + fmt(frik, 2) + ' °C/min')
         : (S.delteKalib && S.delteKalib[mid])
           ? h('span', { class: 'mi-frik' }, fmt(S.delteKalib[mid].friksjon, 2) + ' °C/min · delt måling')
-          : h('span', { class: 'mi-frik mi-ukalibrert' }, 'mangler kalibrering')),
+          : forHand ? null : h('span', { class: 'mi-frik mi-ukalibrert' }, 'mangler kalibrering')),
     h('div', { class: 'mi-hva' }, info.hva),
     h('div', { class: 'mi-hva', style: 'margin-top:4px' }, info.tid),
     // Hastighet som FASER med minutter, regnet av eltetiden du faktisk har satt.
@@ -2861,7 +2866,7 @@ function maskinInfoPanel(r) {
     info.fart ? h('div', { class: 'mi-hva', style: 'margin-top:6px' }, info.fart) : null,
     info.anslag && mid !== 'egen' && !(S.delteKalib && S.delteKalib[mid])
       ? h('div', { class: 'mi-hva', style: 'margin-top:6px;color:var(--color-accent-700)' },
-          'Vanntemperaturen under er regnet med et anslag for maskinTYPEN. Kalibrer under, så blir den din.')
+          'Vanntemperaturen under er regnet med et anslag for maskintypen.' + (forHand ? '' : ' Mål din egen under, så blir den din.'))
       : null,
     // Den levende utregningen — samme tall som varmebalansen bruker.
     h('div', { class: 'mi-regn' },
@@ -3026,7 +3031,7 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
     if (i > 0) s += `<line x1="${n(x0)}" y1="${pad.t}" x2="${n(x0)}" y2="${pad.t + iH}" stroke="var(--color-neutral-300)" stroke-dasharray="3 3"/>`;
     const midt = (x0 + x1) / 2;
     if (br > 42 && midt - sistLabelX > 62) {
-      const navn = br < 110 ? String(tr.navn).split(/[,·(]/)[0].trim() : tr.navn;
+      const fullt = trinnNavn(tr, S.form), navn = br < 110 ? String(fullt).split(/[,·(]/)[0].trim() : fullt;
       s += `<text x="${n(midt)}" y="${pad.t - 15}" fill="var(--color-neutral-700)" font-size="9.5" font-weight="700" text-anchor="middle">${esc(navn)}</text>`;
       s += `<text x="${n(midt)}" y="${pad.t - 5}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="middle">${fmt(tr.timer, tr.timer < 10 ? 1 : 0)} t · ${fmt(tr.miljo, 0)}°</text>`;
       sistLabelX = midt;
@@ -3372,7 +3377,7 @@ function tegnHandleliste(r) {
   d.appendChild(h('div', { style: 'padding:14px 16px 0' },
     h('div', { class: 'kort-num' }, 'Før du starter · dette må være i huset'),
     h('div', { class: 'hjelpetekst', style: 'margin-top:4px' },
-      'Sjekk at du har alt før forfermenten står — det er for sent å oppdage at melet ikke rekker når deigen er i gang.')));
+      'Sjekk at du har alt før du setter i gang — det er for sent å oppdage at melet ikke rekker når deigen står.')));
   const kropp = h('div', { style: 'padding:0 16px 14px' });
   const seksjon = (tittel, rader) => {
     if (!rader.length) return;
