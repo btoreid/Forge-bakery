@@ -7,6 +7,19 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Tidslinje på PC, nye knapper og bevegelse
+
+**Tidslinja (PC, `tegnTidslinje`):** står øverst over hele bredden på alle skjermene, og menyen
+begynner under. Dagene, natt/morgen/dag/kveld og stegene ligger på samme akse (`tidsakse`):
+minste bredde per steg, resten etter varighet. Streken «Nå» flyttes hvert halve minutt.
+**Tekststørrelsen:** knappene er i px og festet nederst, så de står stille når teksten vokser.
+**Knapper:** 12 px hjørner, minst 44 px. Én fylt hovedknapp om gangen, `btn-fare` for sletting,
+valgt vises med ramme og lys flate. **Haker** (`hake`) er tomme ringer som blir grønne, og bare
+den som nettopp ble satt, beveger seg (`merkEndringer`). **Venting** er tre boller som hever seg
+(`venter`). `prefers-reduced-motion` slår av all bevegelse.
+
+---
+
 ## 26.12.2026 — Kontrast, prosesslinje, hel bredde og tekststørrelse
 
 **Kontrast (telefon og PC):** dempet tekst er minst 7:1 på alle flater, rammer på det man kan

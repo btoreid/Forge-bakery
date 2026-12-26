@@ -446,9 +446,39 @@ function ikonSvg(name) {
     prosess: () => { P('M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z'); },
     logg: () => { P('M12 7v13'); P('M3 17a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'); },
     oppslag: () => { C(11, 11, 7); P('m21 21-4.3-4.3'); },
+    hake: () => { P('m5 12.8 4.6 4.6L19 8'); },
+    pil: () => { P('m6 9 6 6 6-6'); },
+    morgen: () => { P('M3 19h18'); P('M7 15a5 5 0 0 1 10 0'); P('M12 3v4'); P('m9.5 5.2 2.5-2.4 2.5 2.4'); P('m4.5 9.5 1.6 1.4'); P('m19.5 9.5-1.6 1.4'); },
+    dag: () => { C(12, 12, 4); P('M12 3v2'); P('M12 19v2'); P('M3 12h2'); P('M19 12h2'); P('m5.6 5.6 1.4 1.4'); P('m17 17 1.4 1.4'); P('m5.6 18.4 1.4-1.4'); P('m17 7 1.4-1.4'); },
+    kveld: () => { P('M3 19h18'); P('M7 15a5 5 0 0 1 10 0'); P('M12 3v4'); P('m9.5 4.8 2.5 2.4 2.5-2.4'); P('m4.5 9.5 1.6 1.4'); P('m19.5 9.5-1.6 1.4'); },
+    natt: () => { P('M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'); },
     fullskjerm: () => { P('M8 3H3v5'); P('M16 3h5v5'); P('M8 21H3v-5'); P('M16 21h5v-5'); }
   }[name] || (() => {}))();
   return svg;
+}
+
+/* Tom ring som blir en grønn sirkel med hake. Appen tegner alt på nytt ved hvert
+   trykk, så render() sammenligner med forrige tegning: bare haken som nettopp
+   ble satt, spretter (merkEndringer). */
+function hake(nokkel, paa, innhold) {
+  return h('span', { class: 'hake' + (paa ? ' paa' : ''), 'data-endring': 'hake:' + nokkel, 'data-tilstand': paa ? '1' : '0', 'aria-hidden': 'true' }, paa ? ikonSvg('hake') : innhold);
+}
+function pil(nokkel, aapen) {
+  return h('span', { class: 'rad-pil pil-ned' + (aapen ? ' aapen' : ''), 'data-endring': 'pil:' + nokkel, 'data-tilstand': aapen ? '1' : '0', 'aria-hidden': 'true' }, ikonSvg('pil'));
+}
+let _tilstander = {};
+function merkEndringer() {
+  const ny = {};
+  document.querySelectorAll('[data-endring]').forEach(e => {
+    const n = e.dataset.endring, t = e.dataset.tilstand;
+    if (_tilstander[n] != null && _tilstander[n] !== t) e.classList.add('nettopp');
+    ny[n] = t;
+  });
+  _tilstander = ny;
+}
+/* Venting: tre boller som hever seg etter tur, alltid med tekst ved siden av. */
+function venter(tekst) {
+  return h('span', { class: 'venter' }, h('span', { class: 'boller', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), tekst);
 }
 
 /* Kamera i samme strektegnede stil som resten av ikonene. 📷-emojien rendres
@@ -612,7 +642,7 @@ function tegnSplash() {
   return h('div', { class: 'port' },
     h('div', { class: 'port-logo' }, h('img', { src: 'icons/icon-512-v2.png', alt: 'Forge Bakery', width: 132, height: 132 })),
     h('h1', { class: 'port-tittel' }, 'Forge Bakery'),
-    h('div', { class: 'port-under' }, 'Henter kontoen din …'));
+    h('div', { class: 'port-under' }, venter('Henter kontoen din …')));
 }
 function tegnPort() {
   const wrap = h('div', { class: 'port' });
@@ -690,7 +720,7 @@ function renderInner() {
   // Porten tegnes i stedet for appen, ikke oppå den: da finnes det ingen vei
   // rundt, og ingen halvferdig tilstand bak et overlegg.
   if (_delt || venterPaaSesjon() || skalKreveInnlogging()) {
-    byId('topp').replaceChildren();
+    byId('topp').replaceChildren(); settTidslinje(null);
     byId('innhold').replaceChildren(_delt ? tegnDelt() : venterPaaSesjon() ? tegnSplash() : tegnPort());
     byId('bunnlinje').replaceChildren();
     byId('bunnlinje').className = 'bunnlinje';
@@ -709,7 +739,7 @@ function renderInner() {
   }
   const oppsett = skalSettesOpp();
   if (oppsett || venterPaaForsteSvar()) {
-    byId('topp').replaceChildren();
+    byId('topp').replaceChildren(); settTidslinje(null);
     byId('innhold').replaceChildren(oppsett ? tegnOppsett() : tegnSplash());
     byId('bunnlinje').replaceChildren(); byId('bunnlinje').className = 'bunnlinje';
     byId('bunnmeny').replaceChildren(); fjernBakteppe();
@@ -731,13 +761,11 @@ function renderInner() {
   // man står på — og alarmen kan skrus av herfra.
   const tt = tegnTopplinjeTimer();
   if (tt) toppBarn.push(tt);
-  const linje = erPC.matches && S.skjerm === 'prosess' ? tegnProsesslinje(K) : null;
-  if (linje) toppBarn.push(linje);
   byId('topp').replaceChildren(...toppBarn);
-  if (linje) { const a = linje.querySelector('.paa'); if (a) linje.scrollLeft = a.offsetLeft - linje.clientWidth / 2 + a.clientWidth / 2; }
+  settTidslinje(erPC.matches ? tegnTidslinje(K) : null);
 
   // Bevar scroll (teknisk #1) og fokus/markør (teknisk #2) over re-render.
-  const innhold = byId('innhold');
+  const innhold = byId('innhold'), nySkjerm = _nullstillScroll;
   const scroll = _nullstillScroll ? 0 : innhold.scrollTop;
   const aktiv = document.activeElement;
   const fokusN = aktiv && aktiv.dataset ? aktiv.dataset.fokus : null;
@@ -746,6 +774,7 @@ function renderInner() {
   const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, oppslag: tegnOppslag }[S.skjerm];
   const skjerm = tegner(r, K);
   delIKolonner(skjerm);
+  if (nySkjerm) skjerm.classList.add('ny-skjerm');
   innhold.className = 'innhold s-' + S.skjerm + (S.skjerm === 'oppslag' && S.oppslag && S.oppslag !== 'meny' ? ' lesing' : '');
   innhold.replaceChildren(skjerm);
   oppdaterWakeLock();
@@ -787,7 +816,8 @@ function renderInner() {
   byId('bunnmeny').replaceChildren(...SKJERMER.map(s =>
     h('button', { class: s.id === S.skjerm ? 'paa' : '', 'aria-current': s.id === S.skjerm ? 'page' : null, onClick: () => bytt(s.id) },
       h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(s.id)), s.navn)));
-  [tegnTekstvalg(), tegnInstaller()].forEach(e => { if (e) byId('bunnmeny').appendChild(e); });
+  [tegnInstaller(), tegnTekstvalg()].forEach(e => { if (e) byId('bunnmeny').appendChild(e); });
+  merkEndringer();
 }
 
 /* ---------- Tilbakeknappen ----------
@@ -1160,7 +1190,7 @@ function tegnFormKurv(r, emneMasse) {
       h('span', { style: 'flex:1;min-width:0' },
         h('span', { class: 'tittel', style: 'font-size:.98rem' }, f.navn),
         h('span', { class: 'undertittel' }, f.kort + (maal ? ' · ' + maal : ''))),
-      paa ? h('span', { class: 'valgt-merke' }, '✓' ) : null);
+      paa ? h('span', { class: 'valgt-merke' }, ikonSvg('hake')) : null);
   })));
   const f = FORMER.find(x => x.id === S.form);
   // Kurvens mål som innstilling, og en ærlig sjekk mot emnet.
@@ -1923,7 +1953,7 @@ function tilleggRad(t, r) {
     h('div', { style: 'display:flex;align-items:center;gap:8px' },
       // Trykkbar toggle: av → legg til på anbefalt verdi, på → fjern.
       h('button', { class: 'tillegg-toggle', 'aria-pressed': paa ? 'true' : 'false', onClick: () => togglTillegg(t) },
-        h('span', { class: 'tillegg-hake' + (paa ? ' paa' : '') }, paa ? '✓' : '+'),
+        hake('tillegg:' + t.id, paa, '+'),
         h('span', { style: 'flex:1;min-width:0' },
           h('span', { style: 'display:block;font-weight:700;font-size:.9rem' }, t.navn),
           h('span', { style: 'display:block;font-size:.76rem;color:var(--color-neutral-600)' }, status))),
@@ -2658,7 +2688,7 @@ function tegnTid(r, K) {
           h('div', { class: 'felt-label' }, 'Tidligst jeg kan starte'),
           // «Nå»: det vanligste svaret på «når kan du starte?» fortjener én
           // knapp i stedet for to velgerhjul (Bjørn 01.08).
-          h('button', { class: 'btn', style: 'font-size:.78rem;padding:4px 16px;min-height:32px',
+          h('button', { class: 'btn', style: 'font-size:.78rem;padding:4px 16px',
             onClick: () => settVindu(Date.now(), ferdigMs) }, 'Nå')),
         datoTidVelger(startNaa, t => settVindu(t, ferdigMs), 'Tidligst start'),
         h('div', { class: 'felt-label', style: 'margin-top:10px' }, 'Ferdig senest (ut av ovnen)'),
@@ -3515,18 +3545,71 @@ function settAktivtSteg(K, j) {
   const n = Math.min(Math.max(0, j), K.length - 1);
   S.aktivSteg = n; S.aktivStegId = K[n] ? K[n].id : null; oppdater();
 }
-/* PC: hele prosessen på topplinja, med klokkeslett. Trykk for å gå til steget. */
-function tegnProsesslinje(K) {
-  const i = aktivtSteg(K);
-  return h('ol', { class: 'prosesslinje' }, ...K.map((s, j) => {
-    const gjort = stegGjort(s.id), kv = stegKv(s.id);
-    return h('li', { class: (gjort ? 'gjort' : '') + (j === i ? ' paa' : '') },
-      h('button', { 'aria-current': j === i ? 'step' : null, title: kv && kv.notat ? kv.notat : null, onClick: () => settAktivtSteg(K, j) },
-        h('span', { class: 'pl-nr' }, gjort ? '✓' : String(j + 1)),
-        h('span', { class: 'pl-navn' }, s.navn),
-        h('span', { class: 'pl-tid' }, klokke(s.tid))));
-  }));
+/* ---------- Tidslinja (PC) ----------
+   Øverst over hele bredden på alle skjermene: dagen, om det er natt, morgen, dag
+   eller kveld, og stegene under. Aksen er strukket: hvert steg har en minste
+   bredde så navnet kan leses, og resten av plassen fordeles etter varighet.
+   Dagene og døgndelene tegnes på samme akse, så de står alltid riktig mot stegene. */
+const DOEGN = [[0, 'natt', 'Natt'], [6, 'morgen', 'Morgen'], [10, 'dag', 'Dag'], [18, 'kveld', 'Kveld'], [24]];
+function tidsakse(K) {
+  const n = K.length, t = K.map(s => s.tid.getTime());
+  t.push(t[n - 1] + Math.max(K[n - 1].varighet || 0, 60) * 60000);
+  const hel = t[n] - t[0];
+  // Plassen til tidspunktet: `m` minstebredder pluss andelen `f` av resten.
+  const sted = ms => {
+    const x = Math.min(Math.max(ms, t[0]), t[n]);
+    let i = 0; while (i < n - 1 && x >= t[i + 1]) i++;
+    const d = t[i + 1] - t[i], f = (x - t[0]) / hel;
+    return { m: i + (d > 0 ? (x - t[i]) / d : 0) - f * n, f };
+  };
+  const css = p => 'calc(' + p.m.toFixed(4) + ' * var(--tl-min) + ' + (p.f * 100).toFixed(4) + '%)';
+  return { fra: t[0], til: t[n], venstre: ms => css(sted(ms)), felt: (a, b) => { const p = sted(a), q = sted(b); return 'left:' + css(p) + ';width:' + css({ m: q.m - p.m, f: q.f - p.f }); } };
 }
+function tegnTidslinje(K) {
+  const akse = _tlAkse = tidsakse(K), i = aktivtSteg(K), dager = [], deler = [];
+  const idag = new Date(); idag.setHours(0, 0, 0, 0);
+  for (const d = new Date(akse.fra); d.setHours(0, 0, 0, 0) < akse.til; d.setDate(d.getDate() + 1)) {
+    const kl = t => { const x = new Date(d); x.setHours(t); return x.getTime(); };
+    const legg = (liste, fra, til, ...e) => { const a = Math.max(fra, akse.fra), b = Math.min(til, akse.til); if (b > a) liste.push([a, b, ...e]); };
+    const avstand = Math.round((d - idag) / 864e5);
+    legg(dager, kl(0), kl(24), (avstand === 0 ? 'I dag, ' : avstand === 1 ? 'I morgen, ' : '') + d.toLocaleDateString('nb-NO', { weekday: 'long' }), d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' }));
+    DOEGN.slice(0, 4).forEach(([t, id, navn], j) => legg(deler, kl(t), kl(DOEGN[j + 1][0]), id, navn));
+  }
+  return h('div', { class: 'tl-akse', style: '--tl-antall:' + K.length },
+    h('div', { class: 'tl-dager' }, ...dager.map(([a, b, ukedag, dato]) => h('div', { class: 'tl-dag', style: akse.felt(a, b) },
+      h('span', null, h('b', null, ukedag.charAt(0).toUpperCase() + ukedag.slice(1)), h('span', { class: 'tl-dato' }, dato))))),
+    h('div', { class: 'tl-deler' }, ...deler.map(([a, b, id, navn]) => h('div', { class: 'tl-del ' + id, title: navn, style: akse.felt(a, b) },
+      h('span', null, ikonSvg(id), h('span', { class: 'tl-delnavn' }, navn))))),
+    h('ol', { class: 'tl-steg' }, ...K.map((s, j) => {
+      const gjort = stegGjort(s.id), kv = stegKv(s.id);
+      return h('li', { class: (gjort ? 'gjort' : '') + (j === i ? ' paa' : ''), style: akse.felt(s.tid.getTime(), j < K.length - 1 ? K[j + 1].tid.getTime() : akse.til) },
+        h('button', { 'aria-current': j === i ? 'step' : null, title: s.navn + ', ' + klokke(s.tid) + (kv && kv.notat ? '. ' + kv.notat : ''),
+          onClick: () => { if (S.skjerm !== 'prosess') bytt('prosess'); settAktivtSteg(K, j); } },
+          h('span', { class: 'tl-topp' }, hake('steg:' + s.id, gjort, String(j + 1)), h('span', { class: 'tl-kl' }, klHM(s.tid.getTime()))),
+          h('span', { class: 'tl-navn' }, s.navn)));
+    })),
+    h('div', { class: 'tl-naa', 'aria-hidden': 'true' }, h('span', null, 'Nå')));
+}
+function settTidslinje(akse) {
+  let e = byId('tidslinje');
+  if (!akse) { if (e) e.remove(); return; }
+  const ny = !e, foer = e ? e.scrollLeft : 0;
+  if (ny) { e = h('section', { id: 'tidslinje', 'aria-label': 'Tidslinje for bakingen' }); byId('telefon').insertBefore(e, byId('topp')); }
+  const valgt = e.dataset.valgt || '';
+  e.replaceChildren(akse); e.scrollLeft = foer;
+  flyttNaa();
+  const a = akse.querySelector('.tl-steg .paa');
+  e.dataset.valgt = S.aktivStegId || '';
+  if (a && (ny || valgt !== e.dataset.valgt)) e.scrollLeft = a.offsetLeft - e.clientWidth / 2 + a.clientWidth / 2;
+}
+/* Streken for klokka nå. Skjult når planen ikke har begynt eller er over. */
+let _tlAkse = null;
+function flyttNaa() {
+  const m = document.querySelector('.tl-naa'); if (!m || !_tlAkse) return;
+  const t = Date.now(); m.hidden = t < _tlAkse.fra || t > _tlAkse.til;
+  m.style.left = _tlAkse.venstre(t);
+}
+setInterval(flyttNaa, 30000);
 function tegnProsess(r, K) {
   const wrap = h('div');
   const tp = tegnTimerpanel();
@@ -3548,7 +3631,7 @@ function tegnProsess(r, K) {
   /* Grønn hake kommer fra KVITTERINGEN, ikke fra hvor du står i lista: et steg
      er gjort når du har fullført (eller hoppet over) det med knapp — å bla seg
      forbi teller ikke (Bjørn 01.08). */
-  // På PC står alle stegene på topplinja (tegnProsesslinje), så prikkene og lista utgår.
+  // På PC står alle stegene på tidslinja (tegnTidslinje), så prikkene og lista utgår.
   if (!erPC.matches) wrap.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:12px' },
     h('div', { class: 'framdrift', style: 'flex:1;margin:0' }, ...K.map((s, j) =>
       h('div', { class: 'prikk' + (stegGjort(s.id) ? ' gjort' : j === i ? ' naa' : '') }))),
@@ -3558,15 +3641,15 @@ function tegnProsess(r, K) {
 
   wrap.appendChild(h('div', { style: 'display:flex;gap:8px;margin:6px 0 14px' },
     h('button', { class: 'btn', style: 'flex:1', disabled: i === 0 ? '' : null, onClick: () => settSteg(i - 1) }, '‹ Forrige'),
-    h('button', { class: 'btn btn-primary', style: 'flex:1', disabled: i === K.length - 1 ? '' : null, onClick: () => settSteg(i + 1) }, 'Neste ›')));
+    h('button', { class: 'btn' + (stegGjort(K[i].id) ? ' btn-primary' : ''), style: 'flex:1', disabled: i === K.length - 1 ? '' : null, onClick: () => settSteg(i + 1) }, 'Neste ›')));
 
   nySpalte(wrap);
   if (!erPC.matches) wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Hele prosessen · totalt ' + fmt(K.totalT, 1) + ' t'));
   if (!erPC.matches) K.forEach((s, j) => {
     const gjort = stegGjort(s.id);
     const kvI = stegKv(s.id);
-    wrap.appendChild(h('button', { class: 'valgkort' + (j === i ? ' paa' : ''), style: 'min-height:48px', onClick: () => settSteg(j) },
-      h('span', { style: 'flex:0 0 24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:.76rem;font-weight:800;' + (gjort ? 'background:var(--color-accent-2-500);color:#fff' : 'background:var(--color-neutral-200)') }, gjort ? '✓' : String(j + 1)),
+    wrap.appendChild(h('button', { class: 'valgkort' + (j === i ? ' paa' : ''), style: 'min-height:48px;margin-bottom:6px', onClick: () => settSteg(j) },
+      hake('steg:' + s.id, gjort, String(j + 1)),
       h('span', { style: 'flex:1;min-width:0;font-size:.86rem;font-weight:600' }, s.navn,
         kvI && kvI.notat ? h('span', { style: 'display:block;font-size:.76rem;font-weight:400;color:var(--color-neutral-600);overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, '💬 ' + kvI.notat) : null),
       h('span', { style: 'font-size:.76rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(s.tid))));
@@ -3752,7 +3835,7 @@ function stegKort(steg, status, ctx) {
       liste.appendChild(h('button', { class: 'sjekkrad' + (paa ? ' paa' : ''),
         'aria-pressed': paa ? 'true' : 'false',
         onClick: () => settKv(steg.id, { ing: Object.assign({}, (kv && kv.ing) || {}, { [navn]: !paa }) }) },
-        h('span', { class: 'sjekkboks' }, paa ? '✓' : ''),
+        hake('ing:' + steg.id + ':' + navn, paa),
         h('span', { style: 'flex:1;min-width:0;text-align:left' }, navn),
         h('span', { style: 'font-weight:800;font-variant-numeric:tabular-nums' }, mengde)));
     });
@@ -3802,7 +3885,7 @@ function stegKort(steg, status, ctx) {
       const alleIng = steg.ingredienser && steg.ingredienser.length
         ? Object.fromEntries(steg.ingredienser.map(([navn]) => [navn, true])) : null;
       kvitt.appendChild(h('div', { style: 'display:flex;gap:8px' },
-        h('button', { class: 'btn btn-primary', style: 'flex:1.4', onClick: () => {
+        h('button', { class: 'btn' + (S.handlelisteOk ? ' btn-primary' : ''), style: 'flex:1.4', onClick: () => {
           settKv(steg.id, Object.assign({ ok: Date.now() }, alleIng ? { ing: alleIng } : {}));
         } }, alleIng ? '✓ Alt i — fullfør steget' : '✓ Fullfør steget'),
         h('button', { class: 'btn', style: 'flex:1', onClick: () => settKv(steg.id, { hoppet: true }) }, 'Hopp over')));
@@ -3935,7 +4018,7 @@ function loggSkjema(r) {
    ['Løftindeks', r.loft.loft + ' / 100']
   ].forEach(([k, v]) => auto.appendChild(h('div', { class: 'tallrad' }, h('span', null, k), h('b', null, v))));
   form.appendChild(auto);
-  form.appendChild(h('button', { class: 'btn btn-primary btn-full', style: 'margin-top:12px', onClick: () => lagreBak(r) }, 'Lagre baket'));
+  form.appendChild(h('button', { class: 'btn btn-full' + (stegGjort('stek') ? ' btn-primary' : ''), style: 'margin-top:12px', onClick: () => lagreBak(r) }, 'Lagre baket'));
   /* Standardbrødet: oppskriften appen åpner på når det ikke ligger noe påbegynt
      der fra før. Samme avtrykk som loggposten bruker, så de kan ikke drifte. */
   const erStandard = S.standardBrod && JSON.stringify(S.standardBrod) === JSON.stringify(oppskriftAvtrykk());
@@ -4312,7 +4395,7 @@ function loggSlettBekreft(b, i) {
     h('div', { class: 'hjelpetekst', style: 'margin-top:4px' },
       'Baket' + (antBilder ? ' og ' + antall(antBilder, 'bilde', 'bilder') : '') + ' blir borte fra loggen på alle enhetene dine. Du kan hente det tilbake under «Nylig slettet» i 30 dager.'),
     h('div', { style: 'display:flex;gap:8px;margin-top:10px' },
-      h('button', { class: 'btn', style: 'flex:1;font-size:.82rem;background:var(--color-danger);color:#fff;border-color:transparent',
+      h('button', { class: 'btn btn-fare', style: 'flex:1;font-size:.82rem',
         onClick: () => {
           // Gravsteinen er det som gjør sletting varig: uten den ville posten
           // kommet tilbake neste gang en annen enhet synket sin kopi opp.
@@ -4422,7 +4505,7 @@ function loggRediger(b, i) {
   boks.appendChild(inpKam); boks.appendChild(inpFil);
   boks.appendChild(h('div', { style: 'display:flex;gap:8px;margin-top:12px' },
     h('button', { class: 'btn btn-primary', style: 'flex:1;font-size:.82rem', onClick: () => { S.lgRediger = null; oppdater(); } }, 'Ferdig'),
-    h('button', { class: 'btn', style: 'flex:0 0 auto;font-size:.82rem;color:var(--color-danger)', onClick: () => { S.lgSlett = b.id; S.lgRediger = null; oppdater(); } }, 'Slett')));
+    h('button', { class: 'btn btn-fare', style: 'flex:0 0 auto;font-size:.82rem', onClick: () => { S.lgSlett = b.id; S.lgRediger = null; oppdater(); } }, 'Slett')));
   boks.appendChild(h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px' },
     'Endringene lagres mens du skriver. Måletallene (dose, hydrering, løft) kan ikke endres — de er hentet fra baket slik det faktisk var.'));
   return boks;
@@ -4713,7 +4796,7 @@ function tegnBackup() {
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:6px' },
     'Skyen tar egne kopier hver dag. Vil du ha en selv, får du alt i én fil, også bildene. Å hente inn en kopi legger til det som mangler, og sletter ingenting.'));
   boks.appendChild(h('div', { class: 'knapperad' },
-    h('button', { class: 'btn', disabled: kopi.jobber ? '' : null, onClick: lastNedKopi }, kopi.jobber || 'Last ned kopi'),
+    h('button', { class: 'btn', disabled: kopi.jobber ? '' : null, onClick: lastNedKopi }, kopi.jobber ? venter(kopi.jobber) : 'Last ned kopi'),
     h('button', { class: 'btn', disabled: kopi.jobber ? '' : null, onClick: () => inpFil.click() }, 'Hent inn kopi')));
   boks.appendChild(inpFil);
   if (kopi.fil) {
@@ -4855,7 +4938,7 @@ function tegnAppVersjon() {
 }
 async function seEtterOppdatering(e) {
   const knapp = e && e.currentTarget;
-  if (knapp) { knapp.textContent = 'Sjekker …'; knapp.disabled = true; }
+  if (knapp) { knapp.replaceChildren(venter('Sjekker …')); knapp.disabled = true; }
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -5058,7 +5141,7 @@ function tegnKonto() {
   const boks = kort('Konto og sky', null);
   if (st.tilstand === 'utlogget') {
     boks.appendChild(h('button', { class: 'btn btn-full g-knapp', disabled: skyForm.jobber ? '' : null, onClick: loggInnMedGoogle },
-      googleMerke(), skyForm.jobber ? 'Venter på Google …' : 'Logg inn med Google'));
+      googleMerke(), skyForm.jobber ? venter('Venter på Google …') : 'Logg inn med Google'));
     if (skyForm.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, skyForm.feil));
     boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:10px' },
       'Appen får se navnet og e-postadressen din, ikke noe annet fra Google-kontoen. Nye kontoer må godkjennes før de slipper inn.'));
@@ -5074,7 +5157,7 @@ function tegnKonto() {
       : avslatt ? 'Søknaden er avslått. Kontoen din her slettes. Google-kontoen din røres ikke.' : st.tekst));
     if (soknad.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, soknad.feil));
     boks.appendChild(h('div', { class: 'knapperad' },
-      stengt ? h('button', { class: 'btn btn-primary', disabled: soknad.jobber ? '' : null, onClick: beOmTilgang }, 'Be om tilgang')
+      stengt ? h('button', { class: 'btn btn-primary', disabled: soknad.jobber ? '' : null, onClick: beOmTilgang }, soknad.jobber ? venter('Sender …') : 'Be om tilgang')
         : avslatt ? null : h('button', { class: 'btn btn-primary', onClick: () => Sky.proevIgjen() }, 'Prøv igjen'),
       h('button', { class: 'btn', onClick: () => Sky.loggUt() }, 'Bruk en annen konto')));
     if (venter || stengt || avslatt) boks.appendChild(tegnSlettKonto(true));
@@ -5089,7 +5172,7 @@ function tegnKonto() {
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
     'Bakeloggen, bildene og valgene dine følger deg til alle enhetene dine. Uten nett virker appen som før, og endringene sendes når du er tilkoblet igjen.'));
   boks.appendChild(h('div', { class: 'knapperad' },
-    h('button', { class: 'btn', disabled: skyForm.synker ? '' : null, onClick: synkNaa }, skyForm.synker ? 'Synker …' : 'Synk nå'),
+    h('button', { class: 'btn', disabled: skyForm.synker ? '' : null, onClick: synkNaa }, skyForm.synker ? venter('Synker …') : 'Synk nå'),
     h('button', { class: 'btn', onClick: loggUtTrygt }, 'Logg ut')));
   if (skyForm.utFeil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' },
     h('b', null, 'Du er fortsatt innlogget. '),
@@ -5130,7 +5213,7 @@ function tegnSlettKonto(utenTilgang) {
   if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
   w.appendChild(h('div', { class: 'knapperad' },
     h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Behold kontoen'),
-    h('button', { class: 'btn', style: 'color:var(--color-danger)', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber || 'Slett alt')));
+    h('button', { class: 'btn btn-fare', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber ? venter(slettK.jobber) : 'Slett alt')));
   return w;
 }
 async function slettKontoen() {
@@ -5191,7 +5274,7 @@ function tegnOppsett() {
 /* ---------- Småting for kontosidene ---------- */
 function utfelling(tittel, aapen, paaTrykk) {
   return h('button', { class: 'utfelling', 'aria-expanded': aapen ? 'true' : 'false', onClick: paaTrykk },
-    h('span', { style: 'flex:1' }, tittel), h('span', { class: 'rad-pil', 'aria-hidden': 'true' }, aapen ? '⌃' : '⌄'));
+    h('span', { style: 'flex:1' }, tittel), pil(tittel, aapen));
 }
 const antall = (n, en, flere) => n + ' ' + (n === 1 ? en : flere);
 
@@ -5270,7 +5353,7 @@ function tegnFolk() {
   const w = h('div', null, utfelling('Hvem har tilgang', folk.aapen, () => { folk.aapen = !folk.aapen; folk.fjern = null; render(); if (folk.aapen) hentFolk(); }));
   if (!folk.aapen) return w;
   const d = folk.data;
-  if (!d) { w.appendChild(h('div', { class: 'hjelpetekst' }, 'Henter …')); return w; }
+  if (!d) { w.appendChild(h('div', { class: 'hjelpetekst' }, venter('Henter …'))); return w; }
   const laas = folk.jobber ? '' : null;
   (d.venter || []).filter(p => !p.avslatt).forEach(p => w.appendChild(h('div', { class: 'folk' },
     h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, p.epost + ' vil inn')),
@@ -5279,7 +5362,7 @@ function tegnFolk() {
   (d.godkjente || []).forEach(p => w.appendChild(h('div', { class: 'folk' },
     h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, (p.navn ? p.epost + ' · ' : '') + (p.admin ? 'styrer appen' : 'kan bruke appen'))),
     p.admin ? null : folk.fjern === p.epost
-      ? h('button', { class: 'btn', style: 'color:var(--color-danger)', disabled: laas, onClick: () => { folk.fjern = null; folkGjor(() => Sky.fjernTilgang(p.epost)); } }, 'Bekreft')
+      ? h('button', { class: 'btn btn-fare', disabled: laas, onClick: () => { folk.fjern = null; folkGjor(() => Sky.fjernTilgang(p.epost)); } }, 'Bekreft')
       : h('button', { class: 'btn', disabled: laas, onClick: () => { folk.fjern = p.epost; render(); } }, 'Fjern'))));
   if (folk.fjern) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Personen mister tilgangen med en gang. Bakene deres slettes ikke, og er der hvis de slipper inn igjen.'));
   w.appendChild(h('form', { style: 'display:flex;gap:8px;margin-top:8px', onsubmit: async e => { e.preventDefault(); if (await folkGjor(() => Sky.giTilgang(folk.epost))) { folk.epost = ''; render(); } } },

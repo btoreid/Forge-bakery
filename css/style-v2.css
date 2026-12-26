@@ -62,6 +62,9 @@
 
   --radius-lg: 20px;
   --radius-md: 14px;
+  --radius-knapp: 12px;
+
+  --kurve: cubic-bezier(.2, .8, .2, 1);
 
   --shadow-sm: 0 1px 2px rgba(60, 40, 20, .06), 0 1px 3px rgba(60, 40, 20, .05);
   --shadow-md: 0 4px 10px rgba(60, 40, 20, .09);
@@ -175,7 +178,7 @@ input[type=range] { accent-color: var(--color-accent); }
 .regnskap-bakteppe {
   position: absolute; inset: 0; z-index: 15;
   background: rgba(32, 30, 29, .32);
-  animation: bakteppeInn .18s ease-out;
+  animation: bakteppeInn .2s ease-out;
 }
 @keyframes bakteppeInn { from { opacity: 0; } to { opacity: 1; } }
 .regnskap-ark {
@@ -184,9 +187,9 @@ input[type=range] { accent-color: var(--color-accent); }
   border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg);
   box-shadow: 0 -10px 28px rgba(60, 40, 20, .18);
   padding: 6px 18px 16px; max-height: 62vh; overflow-y: auto;
-  animation: arkOpp .2s cubic-bezier(.2, .8, .2, 1);
+  animation: arkOpp .26s var(--kurve);
 }
-@keyframes arkOpp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes arkOpp { from { transform: translateY(22px); opacity: 0; } }
 .regnskap-ark .ark-hank { width: 40px; height: 4px; border-radius: 999px; background: var(--color-neutral-300); margin: 6px auto 10px; }
 .regnskap-ark .ark-tittel { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin-bottom: 6px; }
 /* Historisk deigregnskap åpnet fra en loggpost: samme ark, men forankret i
@@ -282,14 +285,16 @@ input[type=range] { accent-color: var(--color-accent); }
 
 /* ---------- Knapper ---------- */
 .btn {
-  border-radius: 999px; border: 1px solid var(--color-kant);
-  background: #fff; cursor: pointer; font: inherit; font-weight: 700;
+  border-radius: var(--radius-knapp); border: 1px solid var(--color-kant);
+  background: #fff; cursor: pointer; font: inherit; font-weight: 600;
   min-height: 44px; padding: 10px 18px; color: var(--color-text);
 }
-.btn-primary { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; font-weight: 800; }
+.btn-primary { background: var(--color-accent-solid); color: #fdf6ec; border-color: var(--color-accent-900); font-weight: 700; }
+.btn-fare { background: #fbe9e4; color: #8a2a20; border-color: var(--color-danger); font-weight: 700; }
 .btn-sage { background: var(--color-accent-2-500); color: #f7f4ec; border-color: transparent; }
 .btn-full { width: 100%; }
-.btn-ghost { background: none; border: none; color: var(--color-accent-700); font-weight: 800; padding: 8px 0; min-height: 44px; }
+.btn-ghost { background: none; border: none; color: var(--color-accent-700); font-weight: 700; padding: 8px 0; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.btn:disabled, .tv-rad button:disabled { background: var(--color-neutral-100); color: var(--color-neutral-600); border-color: var(--color-neutral-300); cursor: default; }
 .info-knapp {
   width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--color-kant);
   background: #fff; color: var(--color-accent-700); cursor: pointer; font-weight: 800;
@@ -301,12 +306,45 @@ input[type=range] { accent-color: var(--color-accent); }
    ringen sin — de har ingen egen sirkel i glyfen. */
 .info-knapp.ikon { border: none; background: transparent; }
 
+/* ---------- Haker og venting ---------- */
+.hake {
+  flex: 0 0 28px; width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center;
+  border: 2px solid var(--color-kant); background: #fff; color: var(--color-neutral-700);
+  font-size: 13px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.hake.paa { background: var(--color-accent-2-600); border-color: var(--color-accent-2-600); color: #fff; }
+.hake svg { width: 18px; height: 18px; stroke-width: 3.2; }
+.valgt-merke svg { width: 22px; height: 22px; stroke-width: 3; display: block; }
+.pil-ned { display: grid; place-items: center; }
+.pil-ned.aapen { transform: rotate(180deg); }
+.venter { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+.boller { display: inline-flex; align-items: flex-end; gap: 3px; height: 14px; }
+.boller i { width: 9px; height: 8px; border-radius: 50% 50% 38% 38%; background: currentColor; transform-origin: 50% 100%; animation: hev 1.3s ease-in-out infinite; }
+.boller i:nth-child(2) { animation-delay: .18s; }
+.boller i:nth-child(3) { animation-delay: .36s; }
+
+/* ---------- Bevegelse ---------- */
+.btn, .btn-ghost, .valgkort, .brodvalg, .sjekkrad, .melvelger-rad, .anbefalt-knapp, .graf-knapp, .gs-lukk,
+:is(.piller, .toggle2, .oppsett-valg, .hev-valg, .stepper, .tidstepper, .tv-rad, .bunnmeny, .tl-steg) button { transition: transform .12s var(--kurve); }
+:is(.btn, .btn-ghost, .valgkort, .sjekkrad, .melvelger-rad, .anbefalt-knapp, .graf-knapp, .gs-lukk):active:not(:disabled),
+.brodvalg:has(.brodvalg-hoved:active),
+:is(.piller, .toggle2, .oppsett-valg, .hev-valg, .stepper, .tidstepper, .tv-rad, .bunnmeny, .tl-steg) button:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.hake.paa.nettopp { animation: sprett .32s var(--kurve); }
+.pil-ned.nettopp { animation: snu .18s var(--kurve); }
+.pil-ned.aapen.nettopp { animation-name: snuOpp; }
+.ny-skjerm { animation: skjermInn .24s var(--kurve); }
+@keyframes hev { 0%, 60%, 100% { transform: scale(.8, .7); } 30% { transform: scale(1.08, 1.6); } }
+@keyframes sprett { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes snu { from { transform: rotate(180deg); } }
+@keyframes snuOpp { from { transform: rotate(0); } }
+@keyframes skjermInn { from { transform: translateY(8px); opacity: 0; } }
+
 /* ---------- Valgkort (brødtype, forferment m.m.) ---------- */
 .valg { display: flex; flex-direction: column; gap: 8px; }
 .valgkort {
   display: flex; align-items: center; gap: 12px; text-align: left;
   background: #fff; border: 1px solid var(--color-kant);
-  border-radius: var(--radius-lg); padding: 13px 15px; cursor: pointer;
+  border-radius: var(--radius-knapp); padding: 13px 15px; cursor: pointer;
   font: inherit; color: inherit; min-height: 60px; width: 100%;
 }
 .valgkort.paa { background: var(--color-accent-100); border-color: var(--color-accent-700); box-shadow: inset 0 0 0 1px var(--color-accent-700); }
@@ -467,15 +505,14 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 .timer-tid { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums;
   line-height: 1.1; color: var(--color-accent-900); }
 .timerrad.ferdig .timer-tid { color: var(--color-danger); }
-/* 44 px trykkflate via ::after (samme grep som .info-knapp) — dette er knappene
+/* Dette er knappene
    man treffer med melete fingre mens alarmen ringer (ux-review 01.08). */
-.timer-juster { flex: 0 0 auto; min-width: 40px; min-height: 40px; border-radius: 999px;
+.timer-juster { flex: 0 0 auto; min-width: 44px; min-height: 44px; border-radius: var(--radius-knapp);
   border: 1px solid var(--color-kant); background: #fff; font-weight: 800; font-size: .8rem;
   color: var(--color-neutral-700); cursor: pointer; position: relative; }
-.timer-avbryt { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 999px;
+.timer-avbryt { flex: 0 0 44px; width: 44px; height: 44px; border-radius: var(--radius-knapp);
   border: 1px solid var(--color-kant); background: #fff; color: var(--color-neutral-600);
   font-size: 1rem; line-height: 1; cursor: pointer; position: relative; }
-.timer-juster::after, .timer-avbryt::after { content: ''; position: absolute; inset: -4px; }
 .timer-hint { font-size: .75rem; line-height: 1.5; color: var(--color-neutral-700); margin-top: 8px; }
 
 /* ---------- Steg-kvittering: sjekkliste, fullført og notat ---------- */
@@ -485,11 +522,6 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
   background: #fff; border: 1px solid var(--color-kant); border-radius: 10px;
   padding: 8px 12px; margin-top: 6px; font: inherit; font-size: .84rem; cursor: pointer; color: inherit; }
 .sjekkrad.paa { background: var(--color-accent-2-200); border-color: var(--color-accent-2-500); }
-.sjekkrad.paa span { text-decoration: none; }
-.sjekkboks { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6px;
-  border: 2px solid var(--color-kant); background: #fff; display: grid; place-items: center;
-  font-size: .8rem; font-weight: 800; color: #fff; }
-.sjekkrad.paa .sjekkboks { background: var(--color-accent-2-500); border-color: var(--color-accent-2-500); }
 .steg-notat { width: 100%; margin-top: 10px; border-radius: var(--radius-md);
   border: 1px solid var(--color-kant); background: #fff; color: var(--color-text);
   font: inherit; font-size: .84rem; line-height: 1.45; padding: 10px 12px; resize: vertical; }
@@ -511,10 +543,10 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 /* Timer bundet til topplinja (under tittelen), synlig på alle skjermer. */
 .topp-timer { display: flex; align-items: center; gap: 8px; margin-top: 8px;
   background: var(--color-accent-2-100); border: 1px solid var(--color-accent-2-300);
-  border-radius: 999px; padding: 3px 4px 3px 4px; }
+  border-radius: 14px; padding: 3px 4px 3px 4px; }
 .topp-timer-hoved { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
   background: none; border: none; cursor: pointer; font: inherit; text-align: left;
-  padding: 5px 8px; color: var(--color-neutral-800); min-height: 36px; }
+  padding: 5px 8px; color: var(--color-neutral-800); min-height: 44px; }
 .topp-timer-ikon { font-size: 1rem; line-height: 1; flex: 0 0 auto; }
 .topp-timer-navn { flex: 1; min-width: 0; font-size: .82rem; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -526,15 +558,15 @@ input[type=range].skyver { width: 100%; margin: 12px 0 6px; height: 30px; }
 .topp-timer.alarm { background: #f9e5dd; border-color: #e3b3a8; animation: alarmpuls 1s ease-in-out infinite; }
 @keyframes alarmpuls { 0%, 100% { background: #f9e5dd; } 50% { background: #f4d2c6; } }
 .topp-timer-av { flex: 0 0 auto; background: var(--color-danger); color: #fff; border: none;
-  border-radius: 999px; font-weight: 800; font-size: .8rem; padding: 8px 14px; cursor: pointer;
+  border-radius: var(--radius-knapp); font-weight: 800; font-size: .8rem; padding: 8px 14px; cursor: pointer;
   min-height: 44px; }
 .hjelpetekst { font-size: .8rem; color: var(--color-neutral-700); line-height: 1.55; }
-.sok { width: 100%; min-height: 44px; border-radius: 999px; border: 1px solid var(--color-kant); padding: 10px 16px; font: inherit; background: #fff; margin-bottom: 10px; }
+.sok { width: 100%; min-height: 44px; border-radius: var(--radius-knapp); border: 1px solid var(--color-kant); padding: 10px 16px; font: inherit; background: #fff; margin-bottom: 10px; }
 /* Voksende kommentarfelt (voksFelt() i app-v2.js): feltet er alltid like høyt
    som teksten — ingen indre scroll, ingen dra-hank, og pilleformen rettes til
    vanlige hjørner siden feltet kan bli flere linjer høyt. */
 textarea.autovoks { resize: none; overflow: hidden; }
-textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; }
+textarea.sok.autovoks { display: block; line-height: 1.45; }
 
 /* ============================================================
    V2-KOMPONENTER — pikselnær match mot designet
@@ -552,7 +584,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
    44 px basis legger den siste pilla paa linje to med teksten intakt. */
 .piller { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .piller button {
-  flex: 1 1 44px; min-height: 44px; border-radius: 14px; border: 1px solid var(--color-kant);
+  flex: 1 1 44px; min-height: 44px; border-radius: var(--radius-knapp); border: 1px solid var(--color-kant);
   background: #fff; font: inherit; font-weight: 800; font-size: .84rem; cursor: pointer;
   padding-left: 4px; padding-right: 4px;
   /* white-space arves, og pillerekkene staar under forfedre som setter nowrap.
@@ -561,7 +593,12 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
   white-space: normal;
   color: var(--color-neutral-700); font-variant-numeric: tabular-nums;
 }
-.piller button.paa { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; }
+/* Valgt: 2 px ramme, lys flate og kraftigere skrift. Ikke helfylt, så hovedknappen
+   er den eneste fylte på skjermen. Streken på bokstavene endrer ikke bredden. */
+:is(.piller, .toggle2, .oppsett-valg, .hev-valg) button.paa {
+  background: var(--color-accent-100); color: var(--color-accent-900); border-color: var(--color-accent-700);
+  box-shadow: inset 0 0 0 1px var(--color-accent-700); -webkit-text-stroke: .4px;
+}
 /* Tallrekka: seks korte etiketter der «100 %» styrer bredden, og de MAA staa
    paa én linje. Egen modifikator og ikke en regel paa .piller: de andre
    pillerekkene har lange ord — «Kjoekkenmaskin (planet)», «Ooni Halo Pro» —
@@ -607,14 +644,13 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
 }
 
 /* Tid: Ferdig/Start-veksler + stepper */
-.toggle2 { display: flex; background: var(--color-neutral-100); border-radius: 999px; padding: 4px; gap: 4px; }
-.toggle2 button { flex: 1; min-height: 44px; border: none; border-radius: 999px; background: none; font: inherit; font-weight: 800; cursor: pointer; color: var(--color-neutral-600); }
-.toggle2 button.paa { background: var(--color-accent-solid); color: #fdf6ec; }
+.toggle2 { display: flex; gap: 8px; }
+.toggle2 button { flex: 1; min-height: 44px; border: 1px solid var(--color-kant); border-radius: var(--radius-knapp); background: #fff; font: inherit; font-weight: 700; cursor: pointer; color: var(--color-neutral-700); }
 .tidstepper { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .tidstepper .midt { flex: 1; text-align: center; }
 .tidstepper .kl { font-family: var(--font-heading); font-size: 1.7rem; line-height: 1; }
 .tidstepper .note { font-size: .75rem; color: var(--color-neutral-600); margin-top: 3px; }
-.tidstepper button { flex: 0 0 48px; min-height: 48px; border-radius: 14px; border: 1px solid var(--color-kant); background: #fff; font-size: 1.3rem; font-weight: 800; color: var(--color-accent-700); cursor: pointer; }
+.tidstepper button { flex: 0 0 48px; min-height: 48px; border-radius: var(--radius-knapp); border: 1px solid var(--color-kant); background: #fff; font-size: 1.3rem; font-weight: 800; color: var(--color-accent-700); cursor: pointer; }
 
 /* Start → ferdig-oppsummering (Tid): begge ender med ukedag og dato */
 .tid-oppsum { margin-top: 14px; border-top: 1px solid var(--color-neutral-200); padding-top: 12px; }
@@ -623,7 +659,7 @@ textarea.sok.autovoks { border-radius: 14px; display: block; line-height: 1.45; 
    klokkeslettet seg for hver rad og det fantes ingen kolonne å lese nedover.
    Fire celler: merkelapp · ukedag · dato · klokkeslett — og undersetningen på
    egen rad fra kolonne 2, så den ligger under teksten og ikke under lappen. */
-.tid-rad { display: grid; grid-template-columns: 5.6rem minmax(4.4em, auto) 1fr auto;
+.tid-rad { display: grid; grid-template-columns: 6.4rem minmax(4.4em, auto) 1fr auto;
   align-items: baseline; column-gap: 8px; row-gap: 2px; }
 .tid-merke { grid-column: 1; align-self: center; justify-self: start;
   font-size: .68rem; font-weight: 800; letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
@@ -695,21 +731,15 @@ svg.kornsvg .s2 { fill: none; stroke: var(--kk); stroke-width: 1; stroke-linecap
   background: none; border: none; padding: 0; cursor: pointer; font: inherit;
   color: inherit; text-align: left; min-height: 44px;
 }
-.tillegg-hake {
-  flex: 0 0 28px; width: 28px; height: 28px; border-radius: 999px;
-  border: 1.5px solid var(--color-kant); display: grid; place-items: center;
-  font-weight: 800; font-size: 1rem; color: var(--color-neutral-600); background: #fff;
-}
-.tillegg-hake.paa { background: var(--color-accent-2-500); border-color: transparent; color: #fff; }
 
 /* Utenfor anbefalt sone: gul over anbefalingen, rød nær maksgrensen */
 /* Sonefargen bærer hele boksen — som BAKGRUNN, ikke som kantstripe. Kantstripa
    ble prøvd først og forkastet: den leste som en dekorasjon på siden av
    innholdet, mens poenget er at hele raden ER i den tilstanden. */
 .tillegg-rad.paa.gul { background: #f7ecd0; }
-.tillegg-rad.paa.gul .tillegg-hake.paa { background: #b98a1f; }
+.tillegg-rad.paa.gul .hake.paa { background: #87630f; border-color: #87630f; }
 .tillegg-rad.paa.rod { background: #f7ddd5; }
-.tillegg-rad.paa.rod .tillegg-hake.paa { background: var(--color-danger); }
+.tillegg-rad.paa.rod .hake.paa { background: var(--color-danger); border-color: var(--color-danger); }
 
 /* Samme sonespråk på kortene som har et anbefalt nivå (vann, salt). */
 .kort.sone-gronn { background: #edf1e4; }
@@ -783,7 +813,7 @@ svg.kornsvg .s2 { fill: none; stroke: var(--kk); stroke-width: 1; stroke-linecap
 .brodvalg {
   display: flex; align-items: center; gap: 8px;
   background: #fff; border: 1px solid var(--color-kant);
-  border-radius: var(--radius-lg); padding-right: 10px; overflow: hidden;
+  border-radius: var(--radius-knapp); padding-right: 10px; overflow: hidden;
 }
 .brodvalg.paa { background: var(--color-accent-100); border-color: var(--color-accent-700); box-shadow: inset 0 0 0 1px var(--color-accent-700); }
 .brodvalg-hoved {
@@ -805,7 +835,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 .gramfelt {
   font: inherit; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums;
   text-align: right; width: 5.2em; padding: 6px 10px; color: inherit;
-  border: 1px solid var(--color-kant); border-radius: 999px;
+  border: 1px solid var(--color-kant); border-radius: var(--radius-knapp); min-height: 44px;
   background: #fff; -moz-appearance: textfield;
 }
 .gramfelt:focus { outline: 2px solid var(--color-accent-500); outline-offset: 1px; border-color: transparent; }
@@ -816,7 +846,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 
 /* «Bruk anbefalt» — vises bare når man står et annet sted enn anbefalingen. */
 .anbefalt-knapp {
-  margin-top: 8px; width: 100%; min-height: 40px; cursor: pointer; font: inherit;
+  margin-top: 8px; width: 100%; min-height: 44px; cursor: pointer; font: inherit;
   font-size: .78rem; font-weight: 700; color: var(--color-accent-2-700);
   background: var(--color-accent-2-100); border: 1px solid var(--color-accent-2-600);
   border-radius: var(--radius-md); padding: 8px 10px;
@@ -844,7 +874,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 .melvelger { max-height: 260px; overflow-y: auto; margin-top: 4px; }
 .melvelger-rad {
   display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer;
-  background: #fff; border: 1px solid var(--color-neutral-200); border-radius: var(--radius-md);
+  background: #fff; border: 1px solid var(--color-kant); border-radius: var(--radius-knapp);
   padding: 8px 12px; margin-top: 6px; font: inherit; color: inherit; min-height: 48px;
 }
 .fav-pille {
@@ -907,7 +937,7 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
   position: absolute; inset: 0; z-index: 60;
   background: rgba(20, 18, 16, .92);
   display: grid; place-items: center; padding: 20px;
-  animation: bakteppeInn .15s ease-out;
+  animation: bakteppeInn .2s ease-out;
 }
 .bildevis img {
   max-width: 100%; max-height: 100%;
@@ -938,23 +968,11 @@ svg.brodsvg .fyll { fill: var(--color-accent-200); }
 .ark-avvik span { color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
 
 /* ---------- Redusert bevegelse ----------
-   Alarmen pulser i det uendelige. Med `prefers-reduced-motion` staar den
-   stille i stedet, paa det MOERKESTE trinnet i pulsen, saa tilstanden er like
-   tydelig som foer — bare ubevegelig. Alarmen roper fortsatt gjennom lyd,
-   vibrasjon og systemvarsel; pulsen er den ene kanalen som kan gjoere folk
-   kvalme, og den eneste vi tar bort.
-
-   Arket toner inn i stedet for aa skyves opp. Ikke `animation: none`: det er
-   RETNINGEN (100 % translate nedenfra) som trigger vestibulaert, mens selve
-   tilstandsskiftet fortsatt maa vaere synlig — et ark som bare klipper paa
-   plass leses som en feiltegning. Toningen beholder «noe kom til».
-
-   Ingen global `* { animation: .01ms }`: bakteppene toner allerede, og
-   :active-nedtrykket paa et bilde er svar paa en finger som staar paa
-   skjermen, ikke bevegelse appen starter selv. */
+   Alt står stille. Alarmen får det mørkeste trinnet i pulsen, så den er like
+   tydelig som før; lyd, vibrasjon og systemvarsel er uendret. */
 @media (prefers-reduced-motion: reduce) {
-  .topp-timer.alarm { animation: none; background: #f4d2c6; }
-  .regnskap-ark { animation: bakteppeInn .14s ease-out; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .topp-timer.alarm { background: #f4d2c6; }
 }
 
 /* Radpila på Logg og Oppslag. Stod som inline-stil med neutral-400 to steder:
@@ -1004,9 +1022,8 @@ table.tall th:first-child, table.tall td:first-child { text-align: left; }
 .oppsett-spm { font-weight: 800; font-size: .98rem; margin-bottom: 10px; }
 .oppsett-valg { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.2em, 1fr)); gap: 8px; }
 [aria-label="Hvor mange brød baker du?"] .oppsett-valg { grid-template-columns: repeat(4, 1fr); }
-.oppsett-valg button { min-height: 48px; padding: 8px 10px; border: 1px solid var(--color-kant); border-radius: var(--radius-md, 14px); background: #fff; color: inherit; font: inherit; font-weight: 700; font-size: .88rem; line-height: 1.25; cursor: pointer; }
+.oppsett-valg button { min-height: 48px; padding: 8px 10px; border: 1px solid var(--color-kant); border-radius: var(--radius-knapp); background: #fff; color: inherit; font: inherit; font-weight: 700; font-size: .88rem; line-height: 1.25; cursor: pointer; }
 [aria-label="Hva elter du med?"] .oppsett-valg button:last-child { grid-column: 1 / -1; }
-.oppsett-valg button.paa { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; }
 
 /* ---------- Personvern og vilkår ---------- */
 body:has(> .side) { background: #f5ead8; }
@@ -1024,10 +1041,9 @@ body:has(> .side) { background: #f5ead8; }
 
 /* ---------- Hevingen i loggen ---------- */
 .hev-valg { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.hev-valg button { min-height: 48px; padding: 8px 6px; border: 1px solid var(--color-kant); border-radius: var(--radius-md, 14px); background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.hev-valg button { min-height: 48px; padding: 8px 6px; border: 1px solid var(--color-kant); border-radius: var(--radius-knapp); background: #fff; color: inherit; font: inherit; cursor: pointer; }
 .hev-valg b { display: block; font-size: .84rem; }
 .hev-valg span { display: block; font-size: .75rem; line-height: 1.3; margin-top: 2px; }
-.hev-valg button.paa { background: var(--color-accent-solid); color: #fdf6ec; border-color: transparent; }
 
 /* De minste telefonene: deigregnskapet på én linje, og etiketten over
    stepperen når de to ikke får plass ved siden av hverandre. */
@@ -1055,6 +1071,7 @@ body:has(> .side) { background: #f5ead8; }
 .gs-merke { pointer-events: none; }
 .graf-legende { display: flex; gap: 4px 12px; flex-wrap: wrap; margin-top: 10px; font-size: .76rem; color: var(--color-neutral-600); }
 .grafstor {
+  animation: bakteppeInn .2s ease-out;
   position: fixed; inset: 0; z-index: 70; background: #fff;
   display: flex; flex-direction: column;
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
@@ -1082,8 +1099,8 @@ body:has(> .side) { background: #f5ead8; }
   body { padding: 0; background: var(--color-bg); }
   #telefon {
     max-width: none; height: 100vh; height: 100svh; border-radius: 0; box-shadow: none;
-    display: grid; grid-template-columns: var(--menybredde) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "meny topp" "meny innhold" "meny bunn";
+    display: grid; grid-template-columns: var(--menybredde) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "linje linje" "meny topp" "meny innhold" "meny bunn";
   }
   /* Pålogging, oppstart og delt oppskrift har ingen meny: smal spalte midt på. */
   #telefon:has(> .bunnmeny:empty) { display: flex; }
@@ -1115,12 +1132,13 @@ body:has(> .side) { background: #f5ead8; }
   .bunnmeny > button:nth-of-type(6) { margin-top: 18px; }   /* oppskriften over, bakingen under */
   .bunnmeny > button.paa { background: var(--color-accent-700); color: #fff; }
   .bunnmeny > button.paa .ikon { background: none; }
-  .tekstvalg { margin-top: auto; padding: 18px 12px 0; }
-  .tv-navn { font-size: .78rem; font-weight: 700; color: var(--color-neutral-600); margin-bottom: 6px; }
-  .tv-rad { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .86rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .tv-rad button { min-width: 48px; min-height: 44px; padding: 0 6px; border: 1px solid var(--color-kant); border-radius: 12px; background: #fff; color: var(--color-accent-700); font-size: 1rem; font-weight: 800; cursor: pointer; }
-  .tv-rad button:disabled { opacity: .4; cursor: default; }
-  .installer { padding-top: 18px; }
+  /* Mål i px og festet nederst: knappene står stille mens teksten vokser rundt dem. */
+  .tekstvalg { margin-top: auto; position: sticky; bottom: 0; width: 196px; flex: 0 0 auto; padding: 14px 0 0 12px; background: var(--color-neutral-100); }
+  .tv-navn { font-size: 14px; line-height: 18px; font-weight: 700; color: var(--color-neutral-600); margin-bottom: 6px; }
+  .tv-rad { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tv-rad button { width: 52px; height: 48px; padding: 0; border: 1px solid var(--color-kant); border-radius: 12px; background: #fff; color: var(--color-accent-700); font-size: 17px; font-weight: 800; cursor: pointer; }
+  .installer { margin-top: auto; padding-top: 18px; }
+  .installer + .tekstvalg { margin-top: 0; }
   .installer .hjelpetekst { text-align: center; margin-top: 6px; }
 
   .spalter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 24px; align-items: start; }   /* stor tekst: én spalte */
@@ -1135,27 +1153,50 @@ body:has(> .side) { background: #f5ead8; }
   .innhold.lesing > div > :not(.kort) { grid-column: 1 / -1; }
   .innhold.lesing > div > button { justify-self: start; }
 
-  .prosesslinje { list-style: none; margin: 16px 0 0; padding: 0 0 2px; display: flex; overflow-x: auto; position: relative; }
-  .prosesslinje li { flex: 1 0 5.6rem; min-width: 0; position: relative; }
-  .prosesslinje li + li::before { content: ''; position: absolute; top: 19px; right: 50%; width: 100%; height: 2px; background: var(--color-neutral-300); }
-  .prosesslinje li.gjort + li::before { background: var(--color-accent-2-500); }
-  .prosesslinje button { position: relative; z-index: 1; width: 100%; min-height: 44px; padding: 6px 4px; border: none; border-radius: 12px; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
-  .pl-nr { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--color-neutral-200); }
-  .gjort .pl-nr { background: var(--color-accent-2-500); color: #fff; }
-  .paa .pl-nr { background: var(--color-accent-700); color: #fff; }
-  .pl-navn { font-size: .8rem; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
-  .paa .pl-navn { font-weight: 800; color: var(--color-accent-700); }
-  .pl-tid { font-size: .76rem; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
+  /* Tidslinja. Alt på aksen plasseres med venstre og bredde fra tidsakse(). */
+  #tidslinje { grid-area: linje; overflow-x: auto; overflow-y: hidden; background: #fff; border-bottom: 1px solid var(--color-kant-svak); padding: 10px 24px 12px; }
+  .tl-akse { --tl-min: 6.7rem; position: relative; min-width: calc(var(--tl-antall) * var(--tl-min)); }
+  .tl-dager, .tl-deler { position: relative; height: 1.9rem; }
+  .tl-dag, .tl-del, .tl-steg li { position: absolute; top: 0; }
+  .tl-dag { height: 100%; font-size: 1.05rem; white-space: nowrap; container-type: inline-size; }
+  .tl-dag > span { position: sticky; left: 0; display: inline-block; max-width: 100%; overflow: hidden; }
+  .tl-dag + .tl-dag { padding-left: 10px; }
+  .tl-dag b { font-weight: 800; }
+  .tl-dato { margin-left: 8px; color: var(--color-neutral-600); }
+  /* Midnatt: en kraftig strek gjennom hele linja. */
+  .tl-dag + .tl-dag::before { content: ''; position: absolute; left: -2px; top: 0; width: 3px; height: 8.9rem; background: var(--color-text); border-radius: 2px; }
+  .tl-deler { overflow: hidden; border-radius: 8px; }
+  .tl-del { height: 100%; overflow: hidden; container-type: inline-size; font-size: .92rem; font-weight: 700; white-space: nowrap; }
+  .tl-del > span { height: 100%; display: flex; align-items: center; gap: 7px; padding: 0 9px; }
+  .tl-del svg { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; }
+  .tl-del.natt { background: #2c3352; color: #fff; }
+  .tl-del.morgen { background: #f9d98c; }
+  .tl-del.dag { background: #d8ebf3; }
+  .tl-del.kveld { background: #dd9468; }
+  @container (max-width: 5.6rem) { .tl-delnavn { display: none; } .tl-del > span { padding: 0; justify-content: center; } }
+  @container (max-width: 1.4rem) { .tl-del svg { display: none; } }
+  @container (max-width: 13rem) { .tl-dato { display: none; } }
+  .tl-steg { list-style: none; margin: 8px 0 0; padding: 0; position: relative; height: 4.7rem; }
+  .tl-steg li { height: 100%; padding-right: 4px; }
+  .tl-steg button { width: 100%; height: 100%; padding: 6px 8px; border: 1px solid var(--color-kant); border-radius: var(--radius-knapp); background: #fff; color: var(--color-text); cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+  .tl-topp { display: flex; align-items: center; gap: 7px; }
+  .tl-topp .hake { width: 26px; height: 26px; flex-basis: 26px; }
+  .tl-kl { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tl-navn { font-size: .84rem; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tl-steg .gjort button { background: var(--color-accent-2-100); }
+  .tl-steg .paa button { background: var(--color-accent-100); border-color: var(--color-accent-700); box-shadow: inset 0 0 0 1px var(--color-accent-700); }
+  .tl-steg .paa .tl-navn { font-weight: 700; }
+  .tl-steg .paa .hake:not(.paa) { background: var(--color-accent-700); border-color: var(--color-accent-700); color: #fff; }
+  .tl-naa { position: absolute; top: 1.9rem; height: calc(1.9rem + 8px); width: 3px; margin-left: -1px; background: var(--color-danger); pointer-events: none; }
+  .tl-naa span { position: absolute; top: 0; left: 0; transform: translate(-50%, 0); padding: 2px 8px; border-radius: 999px; background: var(--color-danger); color: #fff; font-size: .78rem; font-weight: 800; }
   .innhold.s-oppslag:not(.lesing) > div { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   .innhold.s-oppslag:not(.lesing) > div > * { margin: 0 !important; height: 100%; }
 }
 @media (min-width: 1280px) {
   #telefon {
-    grid-template-columns: var(--menybredde) minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "meny topp bunn" "meny innhold bunn";
+    grid-template-columns: var(--menybredde) minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "linje linje linje" "meny topp bunn" "meny innhold bunn";
   }
-  /* Prosesslinja får hele bredden, også over deigregnskapet. */
-  #telefon:has(> .innhold.s-prosess) { grid-template-areas: "meny topp topp" "meny innhold bunn"; }
   .bunnlinje.sidefelt {
     width: clamp(344px, 21.5rem, 30vw); overflow-y: auto; border-top: none; border-left: 1px solid var(--color-neutral-200);
     background: #fff; padding: 22px 22px 28px;
@@ -1170,7 +1211,7 @@ body:has(> .side) { background: #f5ead8; }
 }
 /* Mus: vis hva som kan trykkes. Berøringsskjermer får ikke denne. */
 @media (hover: hover) and (min-width: 960px) {
-  .prosesslinje button:hover .pl-nr { box-shadow: 0 0 0 3px var(--color-accent-100); }
+  .tl-steg button:hover { border-color: var(--color-accent-700); background: var(--color-accent-100); }
   .bunnmeny > button:hover:not(.paa) { background: var(--color-neutral-200); }
   .valgkort:hover, .brodvalg:hover { border-color: var(--color-accent-700); }
 }

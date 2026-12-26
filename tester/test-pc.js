@@ -21,7 +21,7 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
     for (const id of SKJERMER) {
       await vis(id);
       const r = await p.evaluate(() => ({
-        ut: [...document.querySelectorAll('#telefon *')].some(e => { if (e.closest('.prosesslinje')) return false; const k = e.getBoundingClientRect(); return k.width && (k.right > innerWidth + 1 || k.left < -1); }),
+        ut: [...document.querySelectorAll('#telefon *')].some(e => { if (e.closest('#tidslinje')) return false; const k = e.getBoundingClientRect(); return k.width && (k.right > innerWidth + 1 || k.left < -1); }),
         n: document.querySelectorAll('#innhold .spalte').length,
         felt: !!document.querySelector('#bunnlinje.sidefelt'), meny: document.querySelectorAll('#bunnmeny > button').length }));
       const venterSpalter = ['forferment', 'autolyse', 'oppslag'].includes(id) ? 0 : spalter;
@@ -42,15 +42,45 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
   const rull = () => p.evaluate(() => document.getElementById('innhold').scrollTop);
   ok('rullingen beholdes', await rull() === 300, await rull());
 
-  // Prosesslinja: samme steg og klokkeslett som på telefonen, og trykk bytter steg.
-  await vis('prosess');
-  const linje = await p.locator('.prosesslinje li').allInnerTexts();
-  ok('alle stegene står på topplinja', linje.length >= 6 && linje.every(t => /\d\d:\d\d/.test(t)), linje);
-  await p.locator('.prosesslinje button').nth(2).click();
-  ok('trykk på linja går til steget', await p.locator('.prosesslinje li').nth(2).getAttribute('class').then(k => /paa/.test(k)));
+  // Tidslinja: hele bredden øverst, menyen begynner under, samme klokkeslett som planen.
+  await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); __FB.S.ferdigMs = d.getTime(); });   // over midnatt
+  await vis('brodet');
+  const tl = await p.evaluate(() => {
+    const e = document.getElementById('tidslinje'), r = e.getBoundingClientRect(), m = document.getElementById('bunnmeny').getBoundingClientRect();
+    return { v: r.left, h: r.right, bredde: innerWidth, topp: r.top, meny: m.top - r.bottom,
+      kl: [...e.querySelectorAll('.tl-kl')].map(x => x.textContent), dager: [...e.querySelectorAll('.tl-dag b')].map(x => x.textContent), deler: [...e.querySelectorAll('.tl-del')].map(x => x.title) };
+  });
+  ok('tidslinja går over hele bredden', tl.v === 0 && tl.topp === 0 && tl.h === tl.bredde, tl);
+  ok('menyen begynner under tidslinja', Math.abs(tl.meny) < 1, tl.meny);
+  ok('alle stegene har klokkeslett', tl.kl.length >= 6 && tl.kl.every(t => /^\d\d:\d\d$/.test(t)), tl.kl);
+  ok('dager og døgndeler er merket', tl.dager.length >= 2 && ['Kveld', 'Natt', 'Morgen'].every(d => tl.deler.includes(d)), tl.dager.concat(tl.deler));
+  /* Hvert steg skal stå under den døgndelen klokkeslettet hører til. */
+  const feilDel = await p.evaluate(() => [...document.querySelectorAll('.tl-steg li')].map(li => {
+    const x = li.getBoundingClientRect().left + .5, t = +li.querySelector('.tl-kl').textContent.slice(0, 2);
+    const skal = t < 6 ? 'Natt' : t < 10 ? 'Morgen' : t < 18 ? 'Dag' : 'Kveld';
+    const er = [...document.querySelectorAll('.tl-del')].find(d => { const r = d.getBoundingClientRect(); return x >= r.left && x < r.right; });
+    return er && er.title === skal ? null : [t, skal, er && er.title];
+  }).filter(Boolean));
+  ok('stegene står under riktig døgndel', !feilDel.length, feilDel);
+  await p.locator('.tl-steg button').nth(2).click();
+  ok('trykk på linja går til steget', await p.evaluate(() => __FB.S.skjerm === 'prosess' && document.querySelectorAll('.tl-steg li')[2].classList.contains('paa')));
+
+  // Bare haken som nettopp ble satt, beveger seg. Neste tegning står i ro.
+  await p.evaluate(() => { __FB.S.handlelisteOk = true; __FB.S.aktivStegId = null; __FB.S.aktivSteg = 0; __FB.oppdater(); });
+  const rader = p.locator('.sjekkrad');
+  await rader.nth(0).click(); await rader.nth(1).click();
+  ok('bare den siste haken spretter', await p.evaluate(() => { const h = [...document.querySelectorAll('.sjekkrad .hake')]; return h[0].matches('.paa:not(.nettopp)') && h[1].matches('.paa.nettopp') && document.querySelectorAll('.nettopp').length === 1; }));
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  ok('redusert bevegelse slår av alt', await p.evaluate(() => getComputedStyle(document.querySelector('.nettopp')).animationName === 'none'));
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Tekststørrelse: endres, huskes etter omlasting, og gjelder ikke telefonen.
   const rot = () => p.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+  /* Knappene skal stå stille, så man kan trykke flere ganger uten å flytte musa. */
+  const plass = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.tekstvalg button')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })));
+  const plass0 = await plass(), flyttet = [];
+  for (const [k, n] of [['A+', 4], ['A−', 4]]) for (let i = 0; i < n; i++) { await p.click('.tekstvalg [data-tekst="' + k + '"]'); if (await plass() !== plass0) flyttet.push(k + i + ' ' + await plass()); }
+  ok('tekstknappene står stille når størrelsen endres', !flyttet.length, [plass0].concat(flyttet));
   await p.click('.tekstvalg [data-tekst="A+"]'); await p.click('.tekstvalg [data-tekst="A+"]');
   await p.reload(); await p.waitForTimeout(200);
   ok('tekststørrelsen huskes', await rot() === '20.8px', await rot());
