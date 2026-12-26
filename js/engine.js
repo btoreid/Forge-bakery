@@ -1007,9 +1007,15 @@ function loftIndeks(o) {
    tallet i en ellers grundig kildet formel, og det betyr mer etter at
    grovhetstrappa går til 80 %. Står urørt til Bjørn kalibrerer det mot egne bak
    — det skal ikke gjettes bort. Forfermenten senker måldosen (mindre gjær i
-   hoveddeigen) fordi en del av gjæringsarbeidet alt er gjort.                  */
+   hoveddeigen) fordi en del av gjæringsarbeidet alt er gjort.
+
+   Uten forferment er målet 3,00, ikke 2,30 (Bjørns valg 26.12.2026): åtte
+   publiserte tall for direkte deig lå alle høyere enn 2,30, med midtverdi rundt
+   3,5. Med forferment er målet urørt, så det er et bevisst sprang mellom de to. */
+const MAALDOSE_DIREKTE = 3.00, MAALDOSE_FF = 2.30;
 function maalDoseFor(grovAndel, pff = 0) {
-  return (2.30 - 0.40 * grovAndel) * (1 - 0.6 * pff);
+  if (!(pff > 0)) return MAALDOSE_DIREKTE - 0.40 * grovAndel;
+  return (MAALDOSE_FF - 0.40 * grovAndel) * (1 - 0.6 * pff);
 }
 
 /* ---------- GROVHET (kontinuerlig) → MELBLANDING (L-03) ----------

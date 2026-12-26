@@ -7,6 +7,15 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Mer gjær i deig uten forferment
+
+Måldosen for direkte deig er hevet fra 2,30 til 3,00 (`maalDoseFor` i `engine.js`),
+etter Bjørns valg. Appen lå under alle åtte publiserte tall den ble sammenlignet med.
+Deig med forferment får samme gjærmengde som før. `ffShare` i `app-v2.js` regnes nå rett
+fra forfermentleddet, for grunntallene for de to er ikke lenger like.
+
+---
+
 ## 02.08.2026 — «Loggfør dette baket» er siste steg i Prosess
 
 Bjørn: «legg loggfør dette baket som siste steg i prosessen — det blir bedre

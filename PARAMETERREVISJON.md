@@ -20,6 +20,7 @@ et oppslag ikke treffer.
 | Parameter | Verdi | Hvor | Forankring |
 |---|---|---|---|
 | Måldose, basis | 2,30 | `app.js:520` | 24 fullt spesifiserte publiserte formler (Hamelman, King Arthur Pro, ChainBaker, Forkish, Weekend Bakery, brotdoc, BBGA). Median 1,83, kvartilbredde 1,15–2,41. |
+| Måldose uten forferment | 3,00 (var 2,30) | `engine.js` `maalDoseFor` | Bjørns valg 26.12.2026. Åtte publiserte tall for direkte deig (Forkish, King Arthur, Rouxbe, bakeritabell) ga 2,7–4,3, midtverdi ca. 3,5. Med forferment er 2,30 urørt. |
 | Måldose, pff-ledd | ×(1 − 0,6·pff) | `app.js:520` | Samme materiale: formler med forferment ligger på 1,63 i snitt mot 2,30 uten. Uavhengig bekreftelse av strukturen. |
 | Elting → varme | 1 Wh/kg = 1,29 °C | `engine.js:324` | c_p 2,8 kJ/kg·K. Kryssvalidert: Chorleywood leverer målt 11 Wh/kg og gir dokumentert 14–15 °C stigning; modellen gir 14,2. |
 | Ratkowsky T_max | 44,0 | `engine.js:12` | Salvadó 2011 (T_max 45,4 for vekst). |

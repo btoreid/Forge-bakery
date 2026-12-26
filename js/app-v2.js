@@ -2951,8 +2951,8 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
      uten og med forferment. Den grønne akkumulert-kurven skal starte HER ved
      bulkstart — ikke på 0 % — for gjæringen begynte da forfermenten ble satt
      (Bjørn 01.08: «burde ikke den vært med fra forfermenteringen?»). */
-  const ffShare = (ffSteg && typeof maalDoseFor === 'function' && (r.ffAndelEffektiv || 0) > 0)
-    ? Math.max(0, Math.min(0.6, 1 - maalDoseFor(r.grovMelAndel, r.ffAndelEffektiv) / Math.max(maalDoseFor(r.grovMelAndel, 0), 1e-9)))
+  const ffShare = (ffSteg && (r.ffAndelEffektiv || 0) > 0)
+    ? Math.min(0.6, 0.6 * r.ffAndelEffektiv)
     : 0;
   // Total gjæring 0–1: forfermentens del først, deigens dose skalert inn etterpå.
   const Ytot = andel => Yd(ffShare + (1 - ffShare) * andel);

@@ -348,6 +348,10 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   await page.waitForTimeout(300);
   ok('opplåsing gir Rediger tilbake', await lkort.locator('button:has-text("Rediger")').count() === 1);
 
+  ok('måldosen: 3,00 uten forferment, uendret med', await page.evaluate(() =>
+    maalDoseFor(0, 0) === 3 && Math.abs(maalDoseFor(0.4, 0) - 2.84) < 1e-9
+    && Math.abs(maalDoseFor(0, 0.5) - 1.61) < 1e-9 && Math.abs(maalDoseFor(0.4, 0.3) - 2.14 * 0.82) < 1e-9));
+
   console.log('— Loggen lærer kjøkkenet —');
   const gjaer = () => page.evaluate(() => { const r = regn(window.__FB.S);
     return { g: r.gjaerTotal, dose: r.doseProfil.dose, loft: r.loft.loft, vekt: r.totalVekt }; });
