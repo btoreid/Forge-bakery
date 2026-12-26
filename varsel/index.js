@@ -29,7 +29,7 @@ exports.varselPlan = onCall({ ...FELLES, maxInstances: 2, cors: ['https://forge-
   }
 });
 
-exports.varselSend = onTaskDispatched({ ...FELLES, maxInstances: 1, invoker: 'varsel@', retryConfig: { maxAttempts: 3, minBackoffSeconds: 10 }, rateLimits: { maxConcurrentDispatches: 1, maxDispatchesPerSecond: 10 } }, async req => {
+exports.varselSend = onTaskDispatched({ ...FELLES, maxInstances: 1, retryConfig: { maxAttempts: 3, minBackoffSeconds: 10 }, rateLimits: { maxConcurrentDispatches: 1, maxDispatchesPerSecond: 10 } }, async req => {
   console.log(await send(req.data, {
     db: getFirestore(),
     // Bare data: service workeren viser varselet, og «high» vekker en låst telefon.

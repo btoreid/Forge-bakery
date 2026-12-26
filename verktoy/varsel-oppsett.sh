@@ -14,7 +14,7 @@ gi() { gcloud projects add-iam-policy-binding $P --member "$1" --role "$2" --con
 echo "1/5 Tjenester"
 gcloud services enable cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com \
   artifactregistry.googleapis.com cloudtasks.googleapis.com eventarc.googleapis.com pubsub.googleapis.com \
-  fcm.googleapis.com fcmregistrations.googleapis.com firebaseinstallations.googleapis.com --project $P
+  cloudbilling.googleapis.com fcm.googleapis.com fcmregistrations.googleapis.com firebaseinstallations.googleapis.com --project $P
 
 echo "2/5 Kontoen serverkoden kjører som"
 gcloud iam service-accounts describe $SA --project $P >/dev/null 2>&1 ||
@@ -34,6 +34,7 @@ echo "4/5 Legger ut"
 (cd varsel && npm ci --no-audit --no-fund >/dev/null)
 npx -y firebase-tools@14.27.0 deploy --only functions:varsel --project $P --force
 
-echo "5/5 Stoppen gjelder bare varselPlan"
+echo "5/5 Bare køen kan starte varselSend, og bare stoppen kan stenge varselPlan"
+gcloud run services add-iam-policy-binding varselsend --project $P --region $R --member serviceAccount:$SA --role roles/run.invoker >/dev/null
 gcloud run services add-iam-policy-binding varselplan --project $P --region $R --member $VAKT --role projects/$P/roles/kostnadsstoppRun >/dev/null
 echo FERDIG
