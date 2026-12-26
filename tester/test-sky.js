@@ -1,6 +1,6 @@
 /* Innlogging, synk, bilder, tilgangsregler, sletting, overføring og deling, mot Firebase-emulatorene.
    Kjør først  npm run emulator  i verktoy/ (Auth 9099, Firestore 8080, Storage 9199), så denne.
-   Den gamle Supabase-en etterlignes i testen. Ligger en ekte eksport i FB_EKSPORT, brukes den.
+   Ligger en ekte eksport i FB_EKSPORT, brukes den.
    Henger bildeopplastingen, er det Storage-emulatoren som har låst seg etter en avbrutt kjøring: start emulatorene på nytt. */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -148,7 +148,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await g.reload();
   ok('og gjesten er ute igjen', !!await vent(() => g.locator('text=Venter på godkjenning').count()));
 
-  console.log('— Overføring fra den gamle appen —');
+  console.log('— Sikkerhetskopi inn —');
   const rot = process.env.FB_EKSPORT;
   let gammel, gUid, bildeFil;
   if (rot) {
@@ -161,31 +161,22 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
     bildeFil = () => PNG;
   }
   const gBilder = new Set(); JSON.stringify(gammel.loggListe, (k, v) => { if (v && v.sti) gBilder.add(v.sti); return v; });
-  const n = await enhet(); const skrevet = [];
+  const n = await enhet();
   await fetch(FS + 'tilgang?documentId=ny@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: true }, navn: { stringValue: '' }, lagt: { integerValue: '1' } } }) });
-  await n.route('https://*.supabase.co/**', r => {
-    const u = new URL(r.request().url()), m = r.request().method(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-    if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: h });
-    if (m !== 'GET') skrevet.push(u.pathname);
-    if (u.pathname.endsWith('/token')) return r.request().postDataJSON().password === 'riktig' ? r.fulfill({ json: { access_token: 't', user: { id: gUid } }, headers: h }) : r.fulfill({ status: 400, json: {}, headers: h });
-    if (u.pathname.includes('/rest/')) return r.fulfill({ json: [{ state: gammel, oppdatert: '2026-10-12T18:19:53Z' }], headers: h });
-    if (u.pathname.includes('/storage/')) return r.fulfill({ body: bildeFil(decodeURIComponent(u.pathname.split('/bakebilder/')[1])), contentType: 'image/jpeg', headers: h });
-    return r.fulfill({ status: 204, headers: h });
-  });
   await inn(n, 'ny', 'ny@test.no');
-  await n.click('button:has-text("Hent fra den gamle appen")');
-  await n.fill('input[aria-label="E-post i den gamle appen"]', 'x@y.no');
-  await n.fill('input[aria-label="Passord i den gamle appen"]', 'feil'); await n.click('button:has-text("Hent alt")');
-  ok('feil passord gir forståelig beskjed', !!await vent(() => n.locator('text=Feil e-post eller passord for den gamle kontoen').count()));
-  await n.fill('input[aria-label="Passord i den gamle appen"]', 'riktig'); await n.click('button:has-text("Hent alt")');
-  ok('overføringen melder likt antall', !!await vent(() => n.locator('text=Alt er hentet.').count(), 30000), await n.locator('.innhold').innerText().then(t => t.slice(-700)));
+  ok('styreren ser heller ikke noen henting fra den gamle appen', await n.locator('text=den gamle appen').count() === 0);
+  await n.click('button:has-text("Hopp over")'); await logg(n);
+  const _bilder = {}; JSON.stringify(gammel.loggListe, (k, v) => { if (v && v.sti) _bilder[v.id] = 'data:image/jpeg;base64,' + bildeFil(v.sti).toString('base64'); return v; });
+  const inne = path.join(require('os').tmpdir(), 'fb-inn.json'); fs.writeFileSync(inne, JSON.stringify({ ...gammel, _bilder }));
+  await n.setInputFiles('input[aria-label="Velg sikkerhetskopi"]', inne); fs.unlinkSync(inne);
+  await n.click('.knapperad button:text-is("Alt")');
+  await vent(() => S(n, a => __FB.S.loggListe.length === a, gammel.loggListe.length), 30000); await ro(n);
   const nUid = await S(n, () => Sky.bruker().id);
-  const nBak = (await liste('brukere/' + nUid + '/bak'));
+  const nBak = await vent(async () => { const l = await liste('brukere/' + nUid + '/bak'); return l.length && l; });
   const levende = nBak.filter(d => !d.fields.slettet.integerValue).map(d => JSON.parse(d.fields.json.stringValue));
   const nBilder = new Set(); JSON.stringify(levende, (k, v) => { if (v && v.sti) nBilder.add(v.sti); return v; });
   ok('bak: ' + gammel.loggListe.length + ' før, ' + levende.length + ' etter', levende.length === gammel.loggListe.length);
   ok('bilder: ' + gBilder.size + ' før, ' + nBilder.size + ' etter', nBilder.size === gBilder.size);
-  ok('gravsteiner: ' + gammel.loggSlettet.length + ' før, ' + (nBak.length - levende.length) + ' etter', nBak.length - levende.length === gammel.loggSlettet.length);
   const like = await S(n, async par => { let l = 0; await caches.delete('forgebakery-bilder'); for (const [s, str] of par) { const b = await Sky.lastNedBilde(s); if (b && btoa(String.fromCharCode(...new Uint8Array(await b.arrayBuffer()).slice(0, 5e4))) === str) l++; } return l; },
     [...gBilder].map(s => [nUid + '/' + s.split('/')[1], bildeFil(s).subarray(0, 5e4).toString('base64')]));
   ok('bildeinnholdet er likt byte for byte: ' + like, like === gBilder.size);
@@ -194,7 +185,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('innstillingene er med', nS.hyd === gammel.hyd && nS.antall === gammel.antall);
   const uten = p => { const { bilder, brod, konto, ...r } = p; return JSON.stringify(Object.entries(r).sort()); };
   ok('bakene er ellers uendret', gammel.loggListe.every(p => levende.some(q => uten(p) === uten(q))));
-  ok('ingenting skrevet til den gamle skyen', skrevet.every(s => s.startsWith('/auth/')), skrevet);
 
   console.log('— Sikkerhetskopi med bilder —');
   const [ned] = await Promise.all([n.waitForEvent('download'), n.click('button:has-text("Last ned kopi")')]);

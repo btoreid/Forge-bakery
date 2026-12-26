@@ -4,7 +4,6 @@ Prosjekt `forge-bakery`, adresse https://forge-bakery.web.app. Den gamle utgaven
 
 ## Slik henger det sammen
 - `js/sky.js` er det eneste laget som snakker med Firebase. Datamodellen står øverst i fila.
-- `js/gammel.js` leser fra den gamle Supabase-kontoen. Den skriver aldri dit.
 - `firestore.rules` og `storage.rules` avgjør hvem som får gjøre hva. Appen skjuler bare knapper.
 - `verktoy/bygg.js` lager `dist/` med bare filene appen trenger, og stempler versjonen.
 - `js/vendor/firebase.js` bygges med `npm install && npm run sdk` i `verktoy/`.

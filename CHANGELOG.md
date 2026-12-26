@@ -7,6 +7,14 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Hentingen fra den gamle appen er fjernet
+
+Bjørn har hentet dataene sine, og ingen andre har brukt den gamle appen. `js/gammel.js`,
+skjemaet i Logg og adressen til Supabase i `firebase.json` er borte. Den gamle appen og
+dataene der er ikke rørt. Trengs koden igjen, ligger den i commit 4c65998.
+
+---
+
 ## 26.12.2026 — Varsel ved hvert steg, også på låst telefon
 
 Ny serverkode i `varsel/` (se `FIREBASE.md`), `push` i `sw.js`, og kortet «Varsle meg ved

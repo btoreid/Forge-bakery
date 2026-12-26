@@ -3751,11 +3751,7 @@ function tegnLogg(r) {
 
   if (!S.loggListe.length) {
     wrap.appendChild(h('div', { class: 'tomkort', style: 'margin-top:12px' },
-      h('div', { class: 'hjelpetekst' }, 'Ingen bak logget ennå. Lagre det første når brødet er ute av ovnen — så kan du alltid hente oppskriften tilbake med «Bak dette på nytt».'),
-      Sky.erAdmin() && !gml.svar ? h('button', { class: 'btn btn-full', style: 'margin-top:10px', onClick: () => {
-        gml.aapen = true; render();
-        document.querySelector('.utfelling').scrollIntoView({ block: 'start' });
-      } }, 'Hent baket ditt fra den gamle appen') : null));
+      h('div', { class: 'hjelpetekst' }, 'Ingen bak logget ennå. Lagre det første når brødet er ute av ovnen — så kan du alltid hente oppskriften tilbake med «Bak dette på nytt».')));
   } else {
     wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Tidligere bakeøkter'));
     // Nyeste først, men med den EKTE indeksen i behold — reverse() på en kopi
@@ -4829,7 +4825,6 @@ function oppslagOrdliste() {
 /* Skjemaene er lokale i modulen (ikke i S), så passordet til den gamle kontoen
    aldri havner i localStorage eller i en sikkerhetskopi. */
 const skyForm = { feil: null, jobber: false, utFeil: null, synker: false };
-const gml = { aapen: false, epost: '', passord: '', jobber: null, feil: null, svar: null };
 const folk = { aapen: false, data: null, epost: '', feil: null, jobber: false };
 let _harHentetNed = false;
 
@@ -4885,7 +4880,7 @@ function tegnKonto() {
     'Loggen kom ikke opp i skyen, så ingenting er fjernet. ' + skyForm.utFeil));
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
     'Når du logger ut, forsvinner bakeloggen fra skjermen på denne enheten. Den hentes ned igjen når du logger inn.'));
-  if (Sky.erAdmin()) { boks.appendChild(tegnGammelKonto()); boks.appendChild(tegnFolk()); }
+  if (Sky.erAdmin()) boks.appendChild(tegnFolk());
   else boks.appendChild(tegnSlettKonto());
   boks.appendChild(vilkaarslenker());
   return boks;
@@ -4936,7 +4931,7 @@ const OPPSETT = { antall: 2, maskin: 'planet', utstyr: 'stopejern', form: 'rund'
 let _oppsett = null;
 function skalSettesOpp() {
   return typeof Sky !== 'undefined' && !!Sky.bruker() && _synkOk && !S.kjokkenOk && !S.loggListe.length && !S.loggSlettet.length
-    && !S.standardBrod && erFabrikkOppskrift(S) && !Object.keys(S.stegKvitt).length && !gml.aapen;
+    && !S.standardBrod && erFabrikkOppskrift(S) && !Object.keys(S.stegKvitt).length;
 }
 /* På en tom enhet vet vi ikke om kontoen er ny før skyen har svart. Til da
    vises startbildet, ikke en fabrikkoppskrift som byttes ut et øyeblikk etter.
@@ -4967,83 +4962,21 @@ function tegnOppsett() {
     gruppe('Hva steker du i?', 'utstyr', [['stopejern', 'Støpejernsgryte'], ['glass_stal', 'Glassgryte på bakestål'], ['apen', 'Bakestein'], ['brett', 'Vanlig brett eller form']]),
     gruppe('Hva hever du i?', 'form', [['rund', 'Rund kurv'], ['avlang', 'Avlang kurv'], ['form', 'Brødform'], ['ingen', 'Ingen form']]),
     h('button', { class: 'btn btn-primary btn-full', onClick: () => ferdig(true) }, 'Lag oppskriften min'),
-    h('button', { class: 'btn-ghost', style: 'display:block;margin:10px auto 0;min-height:44px', onClick: () => ferdig(false) }, 'Hopp over'),
-    Sky.erAdmin() ? h('button', { class: 'btn-ghost', style: 'display:block;margin:0 auto;min-height:44px', onClick: () => { gml.aapen = true; S.skjerm = 'logg'; render(); } }, 'Hent fra den gamle appen') : null);
+    h('button', { class: 'btn-ghost', style: 'display:block;margin:10px auto 0;min-height:44px', onClick: () => ferdig(false) }, 'Hopp over'));
 }
 
-/* ---------- Hente fra den gamle appen ---------- */
+/* ---------- Småting for kontosidene ---------- */
 function utfelling(tittel, aapen, paaTrykk) {
   return h('button', { class: 'utfelling', 'aria-expanded': aapen ? 'true' : 'false', onClick: paaTrykk },
     h('span', { style: 'flex:1' }, tittel), h('span', { class: 'rad-pil', 'aria-hidden': 'true' }, aapen ? '⌃' : '⌄'));
 }
 const antall = (n, en, flere) => n + ' ' + (n === 1 ? en : flere);
-function tegnGammelKonto() {
-  const w = h('div', null, utfelling('Hent fra den gamle appen', gml.aapen, () => { gml.aapen = !gml.aapen; render(); }));
-  if (!gml.aapen) return w;
-  if (gml.svar) {
-    const s = gml.svar;
-    w.appendChild(h('div', { class: 'konsekvens', role: 'status' }, h('b', null, s.likt ? 'Alt er hentet.' : 'Hentingen er ferdig, men tallene er ikke like.'),
-      h('table', { class: 'tall' },
-        h('tr', null, h('th', null, ''), h('th', null, 'Gammel'), h('th', null, 'Ny')),
-        h('tr', null, h('td', null, 'Bak'), h('td', null, String(s.bakFoer)), h('td', null, String(s.bakEtter))),
-        h('tr', null, h('td', null, 'Bilder'), h('td', null, String(s.bilderFoer)), h('td', null, String(s.bilderEtter)))),
-      s.merknad ? h('div', { style: 'margin-top:6px' }, s.merknad) : null,
-      h('div', { style: 'margin-top:6px' }, 'Den gamle appen og dataene der er ikke rørt.')));
-    return w;
-  }
-  w.appendChild(h('div', { class: 'hjelpetekst' },
-    'Logg inn med e-posten og passordet fra den gamle appen. Bak, bilder, favoritter og innstillinger kopieres hit. Ingenting endres eller slettes der.'));
-  const skjema = h('form', { onsubmit: e => { e.preventDefault(); hentGammel(); } },
-    h('input', { class: 'sok', style: 'margin-top:8px', type: 'email', inputmode: 'email', autocomplete: 'username', 'data-fokus': 'gmlEpost',
-      'aria-label': 'E-post i den gamle appen', placeholder: 'E-post i den gamle appen', value: gml.epost, oninput: e => { gml.epost = e.target.value; } }),
-    h('input', { class: 'sok', type: 'password', autocomplete: 'current-password', 'data-fokus': 'gmlPassord',
-      'aria-label': 'Passord i den gamle appen', placeholder: 'Passord i den gamle appen', value: gml.passord, oninput: e => { gml.passord = e.target.value; } }),
-    h('button', { class: 'btn btn-primary btn-full', type: 'submit', disabled: gml.jobber ? '' : null }, gml.jobber || 'Hent alt'));
-  w.appendChild(skjema);
-  if (gml.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, gml.feil));
-  return w;
-}
-async function hentGammel() {
-  if (gml.jobber) return;
-  gml.feil = null;
-  if (!gml.epost.trim() || !gml.passord) { gml.feil = 'Fyll inn både e-post og passord.'; render(); return; }
-  if (!kanSynke()) { gml.feil = 'Skyen må være tilkoblet først. Trykk «Synk nå», og prøv igjen.'; render(); return; }
-  gml.jobber = 'Logger inn …'; render();
-  try {
-    const gammel = await GammelSky.aapne(gml.epost.trim(), gml.passord);
-    gml.passord = '';
-    if (!gammel.state) throw new Error('Den gamle kontoen har ingen lagrede data.');
-    const res = await taInn(gammel.state, b => gammel.hentBilde(b.sti),
-      { innstillinger: !S.loggListe.length, gravsteiner: true, si: t => { gml.jobber = t; render(); } });
-    gammel.ferdig();
-    gml.jobber = 'Kontrollerer …'; render();
-    gml.svar = await kontrollerInnhenting(res);
-  } catch (e) { gml.feil = (e && e.message) || 'Noe gikk galt.'; }
-  gml.jobber = null; render();
-  const kvittering = document.querySelector('.konsekvens[role=status]');
-  if (gml.svar && kvittering) kvittering.scrollIntoView({ block: 'center' });       // loggen over har nettopp vokst
-}
-/* Tallene «etter» telles i skyen, ikke i det appen tror den har sendt. */
-async function kontrollerInnhenting(res) {
-  await Sky.skyvNaa(tilSky(S));
-  const sky = await Sky.hentNed();
-  if (!sky || sky.feil) throw new Error('Alt er hentet til denne enheten, men skyen svarte ikke på kontrollen. Trykk «Synk nå» når du har nett.');
-  const ider = new Set((sky.state.loggListe || []).map(p => p.id));
-  const stier = new Set(alleBilder(sky.state).map(x => x.b.sti).filter(Boolean));
-  const bakEtter = res.poster.filter(id => ider.has(id)).length;
-  const bilderEtter = res.bilder.filter(b => stier.has(b)).length;
-  return { bakFoer: res.poster.length, bakEtter, bilderFoer: res.bilder.length + res.mangler, bilderEtter,
-    likt: bakEtter === res.poster.length && !res.mangler && bilderEtter === res.bilder.length,
-    merknad: [res.mangler ? antall(res.mangler, 'bilde', 'bilder') + ' lot seg ikke lese i den gamle appen.' : null,
-      res.innstillinger ? null : 'Innstillingene du har her, er beholdt.'].filter(Boolean).join(' ') };
-}
 
-/* ---------- Ta inn bak fra et annet sted (gammel konto eller sikkerhetskopi) ----------
+/* ---------- Ta inn bak fra et annet sted (sikkerhetskopi) ----------
    Fletter, overskriver aldri. Bildene lastes opp FØR loggen endres, så en
    avbrutt henting ikke etterlater bak uten bilder; den kan bare kjøres igjen.
      hentBilde(b)   → Blob for et bilde som bare er en referanse
      innstillinger  → ta også med oppskrift, utstyr og målinger
-     gravsteiner    → bak som er slettet der, regnes som slettet her
      gjenopprett    → et bak som er slettet her, kommer inn igjen som nytt      */
 async function taInn(kilde, hentBilde, valg) {
   const si = valg.si || (() => {});
@@ -5070,7 +5003,6 @@ async function taInn(kilde, hentBilde, valg) {
   }
   if (uid !== naaKonto()) throw new Error('Kontoen ble byttet underveis.');
   const doed = new Set(S.loggSlettet || []);
-  if (valg.gravsteiner) inn.loggSlettet.forEach(id => doed.add(id));
   let poster = inn.loggListe.filter(p => p && p.id).map(p => Object.assign({}, p, uid ? { konto: uid } : {}));
   poster = valg.gjenopprett
     ? poster.map((p, i) => doed.has(p.id) ? Object.assign({}, p, { laget: lagetMs(p), id: 'b' + (Date.now() + i), endret: Date.now() }) : p)
