@@ -284,7 +284,7 @@ async function slettBilder(stier) {
 /* ---------- Varsler til låst telefon ----------
    Telefonen får en adresse (token) hos Google, og serverkoden i varsel/ sender
    til den når et steg er klart. Se varsel/kjerne.js for grensene. */
-const VARSEL_ER_UTE = false;   // settes til true når varsel/ er lagt ut (verktoy/varsel-oppsett.sh)
+const VARSEL_ER_UTE = true;    // false skjuler knappen, for eksempel hvis varsel/ må tas ned
 const ENHET_LAGER = 'forgebakery.v2.enhet';
 let fbApp = null, varselUrl = 'https://europe-west1-forge-bakery.cloudfunctions.net/varselPlan';
 function enhetId() {

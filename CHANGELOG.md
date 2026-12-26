@@ -28,8 +28,8 @@ dataene der er ikke rørt. Trengs koden igjen, ligger den i commit 4c65998.
 
 Ny serverkode i `varsel/` (se `FIREBASE.md`), `push` i `sw.js`, og kortet «Varsle meg ved
 hvert steg» nederst på Prosess (`tegnPaaminnelse`, `sendVarsler` i `app-v2.js`). Appen sender hele planen på
-nytt når den endres; serveren kaster varsler fra en eldre plan. Knappen er skjult til
-serverkoden er lagt ut (`VARSEL_ER_UTE` i `js/sky.js`).
+nytt når den endres; serveren kaster varsler fra en eldre plan. Serverkoden ble
+lagt ut samme dag. `VARSEL_ER_UTE` i `js/sky.js` kan skjule knappen igjen.
 
 ---
 
