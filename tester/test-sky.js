@@ -37,21 +37,21 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   console.log('— Innlogging og tilgang —');
   const a = await enhet();
   ok('uten konto vises innloggingen', await a.locator('button:has-text("Logg inn med Google")').count() === 1);
-  ok('og ikke appen', await a.locator('#bunnmeny button').count() === 0);
+  ok('og ikke appen', await a.locator('#bunnmeny > button').count() === 0);
   const g = await enhet();
   await inn(g, 'gjest', 'gjest@test.no', 'Gjest');
   await g.waitForSelector('text=bare for inviterte');
   ok('innloggingen alene sender ingen søknad', !(await liste('foresporsler')).length);
   await g.click('button:has-text("Be om tilgang")');
   await g.waitForSelector('text=Venter på godkjenning');
-  ok('ukjent konto slipper ikke inn', await g.locator('#bunnmeny button').count() === 0);
+  ok('ukjent konto slipper ikke inn', await g.locator('#bunnmeny > button').count() === 0);
   ok('forespørselen er registrert', !!await vent(async () => (await liste('foresporsler')).length === 1));
   await inn(a, 'eier', 'Eier@test.no', 'Eier');
   ok('godkjent konto kommer inn, og blir spurt om kjøkkenet', !!await vent(() => a.locator('h1:has-text("Kjøkkenet ditt")').count()));
   for (const v of ['3', 'For hånd', 'Bakestein', 'Avlang kurv']) await a.click('.oppsett-valg button:text-is("' + v + '")');
   await a.click('button:has-text("Lag oppskriften min")');
   ok('svarene styrer oppskriften', await S(a, () => { const s = __FB.S; return s.antall === 3 && s.maskin === 'hand' && s.utstyr === 'apen' && s.form === 'avlang' && s.standardBrod.antall === 3; }));
-  ok('og appen er åpen', await a.locator('#bunnmeny button').count() === 8);
+  ok('og appen er åpen', await a.locator('#bunnmeny > button').count() === 8);
   const uid = await S(a, () => Sky.bruker().id);
 
   console.log('— Bak, bilder og synk mellom to enheter —');
@@ -147,7 +147,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await vent(() => g.locator('button:has-text("Hopp over")').count());
   ok('nye brukere får ikke se importen fra den gamle appen', await g.locator('text=den gamle appen').count() === 0);
   await g.click('button:has-text("Hopp over")');
-  ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny button').count().then(n => n === 8)));
+  ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny > button').count().then(n => n === 8)));
   ok('med egen, tom logg', await S(g, () => __FB.S.loggListe.length) === 0);
   ok('gjesten styrer ikke tilgangen', await S(g, () => Sky.erAdmin()) === false);
   await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")'); await a.click('button:has-text("Bekreft")');

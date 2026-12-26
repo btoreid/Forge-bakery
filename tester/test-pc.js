@@ -21,7 +21,7 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
     for (const id of SKJERMER) {
       await vis(id);
       const r = await p.evaluate(() => ({
-        ut: [...document.querySelectorAll('#telefon *')].some(e => { const k = e.getBoundingClientRect(); return k.width && (k.right > innerWidth + 1 || k.left < -1); }),
+        ut: [...document.querySelectorAll('#telefon *')].some(e => { if (e.closest('.prosesslinje')) return false; const k = e.getBoundingClientRect(); return k.width && (k.right > innerWidth + 1 || k.left < -1); }),
         n: document.querySelectorAll('#innhold .spalte').length,
         felt: !!document.querySelector('#bunnlinje.sidefelt'), meny: document.querySelectorAll('#bunnmeny > button').length }));
       const venterSpalter = ['forferment', 'autolyse', 'oppslag'].includes(id) ? 0 : spalter;
@@ -42,7 +42,27 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
   const rull = () => p.evaluate(() => document.getElementById('innhold').scrollTop);
   ok('rullingen beholdes', await rull() === 300, await rull());
 
+  // Prosesslinja: samme steg og klokkeslett som på telefonen, og trykk bytter steg.
+  await vis('prosess');
+  const linje = await p.locator('.prosesslinje li').allInnerTexts();
+  ok('alle stegene står på topplinja', linje.length >= 6 && linje.every(t => /\d\d:\d\d/.test(t)), linje);
+  await p.locator('.prosesslinje button').nth(2).click();
+  ok('trykk på linja går til steget', await p.locator('.prosesslinje li').nth(2).getAttribute('class').then(k => /paa/.test(k)));
+
+  // Tekststørrelse: endres, huskes etter omlasting, og gjelder ikke telefonen.
+  const rot = () => p.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+  await p.click('.tekstvalg [data-tekst="A+"]'); await p.click('.tekstvalg [data-tekst="A+"]');
+  await p.reload(); await p.waitForTimeout(200);
+  ok('tekststørrelsen huskes', await rot() === '20.8px', await rot());
+  for (let i = 0; i < 2; i++) await p.click('.tekstvalg [data-tekst="A+"]');
+  const bredt = [];
+  for (const id of SKJERMER) { await vis(id); if (await p.evaluate(() => ['innhold', 'bunnlinje', 'bunnmeny', 'topp'].some(q => { const e = document.getElementById(q); return e.scrollWidth > e.clientWidth + 1; }))) bredt.push(id); }
+  ok('største tekst gir ingen sideveis rulling', !bredt.length, bredt);
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(80);
+  ok('telefonen beholder sin størrelse', await rot() === '16px' && await p.locator('.tekstvalg').count() === 0);
+
   // Smalere vindu: stripa kommer tilbake, arket åpnes og lukkes med Esc.
+  await vis('deigen');
   await p.setViewportSize({ width: 1100, height: 800 }); await p.waitForTimeout(80);
   ok('stripa er tilbake uten sidefeltet', await p.locator('#bunnStripe').count() === 1 && await p.locator('.sidefelt').count() === 0);
   await p.click('#bunnStripe');

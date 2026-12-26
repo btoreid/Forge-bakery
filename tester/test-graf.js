@@ -30,21 +30,25 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
   await p.click('#innhold .graf-knapp');
   ok('fullskjerm dekker telefonen', String(await maal()) === '0,0,390,844', await maal());
   const flate = await p.locator('.gs-flate').boundingBox();
-  const les = async andel => { await p.mouse.move(flate.x + flate.width / 2, flate.y + flate.height * andel); return p.locator('.gs-lest').innerText(); };
+  const les = async andel => { await p.mouse.move(flate.x + flate.width / 2, flate.y + flate.height * andel); return p.locator('.gs-merke').textContent(); };
   const start = await les(0.02), slutt = await les(0.98);
   ok('avlesningen følger fingeren på langs', /Sett biga/.test(start) && /100 % gjæring/.test(slutt), [start, slutt]);
   await p.evaluate(() => history.back()); await p.waitForTimeout(100);
   ok('tilbakeknappen lukker, og appen står på samme skjerm', await lag.count() === 0 && await p.evaluate(() => __FB.S.skjerm) === 'tid');
 
   await p.click('#bunnStripe');
-  await p.click('#regnskapArk .graf-knapp');
+  await p.click('#regnskapArk .graf-flate');
   ok('åpnes fra deigregnskapet uten å lukke det', await lag.count() === 1 && await p.locator('#regnskapArk').count() === 1);
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   ok('Esc lukker bare grafen', await lag.count() === 0 && await p.locator('#regnskapArk').count() === 1);
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
 
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(80);
-  await p.click('.sidefelt .graf-knapp');
+  await p.click('.sidefelt .graf-flate');
+  const tall = () => p.locator('.gs-merke').textContent();
+  await p.keyboard.press('ArrowRight'); const t1 = await tall();
+  for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowRight');
+  ok('piltastene flytter tallene', /°C.*% gjæring/.test(t1) && await tall() !== t1, t1);
   ok('fullskjerm på PC', String(await maal()) === '0,0,1440,900' && await p.locator('.grafstor.snudd').count() === 0, await maal());
   await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(80);
   ok('tilpasser seg når skjermen snus', String(await maal()) === '0,0,844,390', await maal());

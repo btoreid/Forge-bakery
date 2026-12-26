@@ -360,7 +360,7 @@ function vekslFavoritt(ns, id) {
 /* ★-knappen, lik overalt den brukes. */
 function favKnapp(ns, id, navn) {
   const paa = erFavoritt(ns, id);
-  return h('button', { class: 'info-knapp', style: paa ? 'color:var(--color-accent-500);border-color:var(--color-accent-300)' : '',
+  return h('button', { class: 'info-knapp', style: paa ? 'color:var(--color-accent-700);border-color:var(--color-accent-700)' : '',
     'aria-label': (paa ? 'Fjern favoritt: ' : 'Merk som favoritt: ') + navn, onClick: () => vekslFavoritt(ns, id) }, paa ? '★' : '☆');
 }
 
@@ -634,7 +634,7 @@ function tegnPort() {
    plass. Bredden må stemme med media-spørringene nederst i style-v2.css. */
 const erPC = window.matchMedia('(min-width: 960px)');
 const harSidefelt = window.matchMedia('(min-width: 1280px)');
-[erPC, harSidefelt].forEach(m => m.addEventListener('change', () => { S.regnskapAapen = false; fjernBakteppe(); render(); }));
+[erPC, harSidefelt].forEach(m => m.addEventListener('change', () => { S.regnskapAapen = false; fjernBakteppe(); brukTekst(); render(); }));
 /* Skjermen sier selv hvor andre spalte begynner. Fast delepunkt, ikke
    automatisk balansering: da hopper ikke et kort over i naboen når det åpnes. */
 function nySpalte(wrap) { wrap._spalte = wrap.childNodes.length; }
@@ -645,6 +645,27 @@ function delIKolonner(wrap) {
     h('div', { class: 'spalte' }, ...barn.slice(0, wrap._spalte)),
     h('div', { class: 'spalte' }, ...barn.slice(wrap._spalte)));
   wrap.classList.add('spalter');
+}
+/* Tekststørrelsen gjelder denne PC-en, ikke kontoen: den følger avstanden til
+   skjermen. All skrift er i rem, så rotstørrelsen styrer alt. */
+const TEKSTTRINN = [100, 115, 130, 150, 175];
+const TEKSTNOKKEL = 'forgebakery.v2.tekst';
+let _tekst = 100;
+try { const v = +localStorage.getItem(TEKSTNOKKEL); if (TEKSTTRINN.includes(v)) _tekst = v; } catch (e) {}
+function brukTekst() { document.documentElement.style.fontSize = erPC.matches && _tekst !== 100 ? _tekst + '%' : ''; }
+brukTekst();
+function tegnTekstvalg() {
+  if (!erPC.matches) return null;
+  const n = TEKSTTRINN.indexOf(_tekst);
+  const knapp = (tegn, navn, m) => h('button', { 'aria-label': navn, 'data-tekst': tegn, disabled: TEKSTTRINN[m] ? null : '', onClick: () => {
+    _tekst = TEKSTTRINN[m];
+    try { localStorage.setItem(TEKSTNOKKEL, String(_tekst)); } catch (e) {}
+    brukTekst(); render();
+    const ny = document.querySelector('.tekstvalg [data-tekst="' + tegn + '"]'); if (ny) ny.focus();
+  } }, tegn);
+  return h('div', { class: 'tekstvalg', role: 'group', 'aria-label': 'Tekststørrelse' },
+    h('div', { class: 'tv-navn' }, 'Tekststørrelse'),
+    h('div', { class: 'tv-rad' }, knapp('A−', 'Mindre tekst', n - 1), h('span', { role: 'status' }, _tekst + ' %'), knapp('A+', 'Større tekst', n + 1)));
 }
 /* Chrome og Edge melder fra når appen kan installeres. På telefonen lar vi
    nettleseren spørre selv; på PC er knappen lettere å finne i menyen. */
@@ -710,7 +731,10 @@ function renderInner() {
   // man står på — og alarmen kan skrus av herfra.
   const tt = tegnTopplinjeTimer();
   if (tt) toppBarn.push(tt);
+  const linje = erPC.matches && S.skjerm === 'prosess' ? tegnProsesslinje(K) : null;
+  if (linje) toppBarn.push(linje);
   byId('topp').replaceChildren(...toppBarn);
+  if (linje) { const a = linje.querySelector('.paa'); if (a) linje.scrollLeft = a.offsetLeft - linje.clientWidth / 2 + a.clientWidth / 2; }
 
   // Bevar scroll (teknisk #1) og fokus/markør (teknisk #2) over re-render.
   const innhold = byId('innhold');
@@ -763,8 +787,7 @@ function renderInner() {
   byId('bunnmeny').replaceChildren(...SKJERMER.map(s =>
     h('button', { class: s.id === S.skjerm ? 'paa' : '', 'aria-current': s.id === S.skjerm ? 'page' : null, onClick: () => bytt(s.id) },
       h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(s.id)), s.navn)));
-  const inst = tegnInstaller();
-  if (inst) byId('bunnmeny').appendChild(inst);
+  [tegnTekstvalg(), tegnInstaller()].forEach(e => { if (e) byId('bunnmeny').appendChild(e); });
 }
 
 /* ---------- Tilbakeknappen ----------
@@ -1008,11 +1031,10 @@ function regnskapGraf(r, K) {
   const bulkStart = (K.find(x => x.id === 'trinn-0') || {}).tid || K.start;
   const visNaa = S.tidModus === 'start';
   return h('div', { style: 'margin-top:12px' },
-    h('div', { class: 'graf-hode' }, h('div', { class: 'ark-tittel' }, 'Gjæringen over tid'), grafKnapp(pts, r, bulkStart, visNaa, K)),
     // K MÅ med: uten den finner ikke grafen forferment-steget, og da forsvant
     // bigaen og klokkeslettene stemte ikke med planen — men bare i DENNE
     // mini-utgaven, ikke på Tid (Bjørn 01.08, «bigaen borte — hva skjedde?»).
-    gjaeringsGraf(pts, r, bulkStart, visNaa, K),
+    ...grafMedKnapp(h('div', { class: 'ark-tittel' }, 'Gjæringen over tid'), pts, r, bulkStart, visNaa, K),
     h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:2px' },
       'Grønn kurve: andel av gjæringen som er gjort (høyre akse). Stiplet: deigtemperatur (venstre). Brunt felt: elting.'));
 }
@@ -1919,7 +1941,7 @@ function tilleggRad(t, r) {
     h('div', { style: 'display:flex;align-items:center;gap:4px;flex:0 0 auto' },
       h('input', { type: 'text', inputmode: 'decimal', 'aria-label': t.navn + ' gram',
         value: fmt(gramV, gramV > 0 && gramV < 10 ? 1 : 0),
-        style: 'width:60px;min-height:44px;text-align:center;font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--color-neutral-300);border-radius:12px',
+        style: 'width:60px;min-height:44px;text-align:center;font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--color-kant);border-radius:12px',
         onblur: e => { const v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.')); settTilleggGram(t, isNaN(v) ? 0 : v); } }),
       h('span', { style: 'font-size:.8rem;color:var(--color-neutral-600);font-weight:800' }, 'g'))));
   if (S.tilleggInfo === t.id) {
@@ -2381,7 +2403,7 @@ function trinnFelt(lab, val, enhet, onSet) {
     h('div', { class: 'felt-label' }, lab),
     h('div', { style: 'display:flex;align-items:center;gap:4px;margin-top:2px' },
       h('input', { type: 'text', inputmode: 'decimal', 'aria-label': lab, value: gradTxt(val),
-        style: 'width:100%;min-height:40px;text-align:center;font:inherit;font-weight:700;font-variant-numeric:tabular-nums;background:var(--color-neutral-100);border:1px solid var(--color-neutral-300);border-radius:10px', onblur: e => onSet(e.target.value) }),
+        style: 'width:100%;min-height:40px;text-align:center;font:inherit;font-weight:700;font-variant-numeric:tabular-nums;background:var(--color-neutral-100);border:1px solid var(--color-kant);border-radius:10px', onblur: e => onSet(e.target.value) }),
       h('span', { style: 'font-size:.75rem;color:var(--color-neutral-600)' }, enhet)));
 }
 
@@ -2740,8 +2762,7 @@ function tegnTid(r, K) {
     // en nå-strek i en ikke-startet gjæring ville pekt på ingenting.
     const visNaa = S.tidModus === 'start';
     wrap.appendChild(h('div', { class: 'kort' },
-      h('div', { class: 'graf-hode' }, h('div', { class: 'kort-num' }, 'Gjæringen over tid'), grafKnapp(pts, r, bulkStart, visNaa, K)),
-      gjaeringsGraf(pts, r, bulkStart, visNaa, K),
+      ...grafMedKnapp(h('div', { class: 'kort-num' }, 'Gjæringen over tid'), pts, r, bulkStart, visNaa, K),
       grafLegende(r, visNaa),
       h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px;line-height:1.45' },
         'Arealet under fartskurven er dosen. Grønne bånd er kald heving (≤ 12 °C), varme bånd romtemperatur — se hvordan farten stuper i kulda og skyter fart igjen når deigen tempereres.' +
@@ -3205,8 +3226,9 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
     const p = t >= 0 ? pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a) : null;
     const v = p ? { temp: p.temp, andel: ffShare + (1 - ffShare) * p.dose / doseMax }
       : ffLes && t <= tMin + ffSteg.varighet / 60 ? ffLes(t) : null;
-    return { x: X(t), topp: pad.t, bunn: pad.t + iH,
-      tekst: [klAv(t), steget ? steget.navn : null, v ? grader(v.temp, 0) + (t < 0 ? ' i forfermenten' : '') : null, v ? fmt(v.andel * 100, 0) + ' % gjæring' : null].filter(Boolean).join(' · ') };
+    return { x: X(t), topp: pad.t, bunn: pad.t + iH, hoyre: pad.l + iW, venstre: pad.l,
+      yTemp: v ? Yt(v.temp) : null, yAndel: v ? Yd(v.andel) : null,
+      linjer: [klAv(t) + (steget ? ' ' + steget.navn : ''), v ? grader(v.temp, 0) + (t < 0 ? ' i forfermenten' : ' i deigen') : null, v ? fmt(v.andel * 100, 0) + ' % gjæring' : null].filter(Boolean) };
   };
   return svg;
 }
@@ -3216,15 +3238,19 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
    telefon som holdes stående ligger grafen på tvers, så den får hele lengden:
    appen er låst til stående, og snur seg ikke selv når telefonen snus. */
 let _graf = null;   // { args, form, tilbake }
-function grafKnapp(...args) {
-  return h('button', { class: 'graf-knapp', 'aria-label': 'Vis grafen i fullskjerm', onClick: e => {
-    e.stopPropagation();
-    _graf = { args, form: S.form, tilbake: e.currentTarget };
+function grafMedKnapp(tittel, ...args) {
+  const form = S.form;
+  const apne = e => {
+    e.stopPropagation();   // arket under lukker seg ellers ved trykk
+    _graf = { args, form, tilbake: knapp };
     // Eget steg i historikken, så tilbakeknappen lukker grafen og ikke appen.
     try { history.pushState({ skjerm: S.skjerm, graf: true }, ''); } catch (x) {}
     tegnGrafStor();
     byId('grafstor').querySelector('.gs-lukk').focus();
-  } }, ikonSvg('fullskjerm'), 'Fullskjerm');
+  };
+  const knapp = h('button', { class: 'graf-knapp', 'aria-label': 'Vis grafen i fullskjerm', onClick: apne }, ikonSvg('fullskjerm'), 'Fullskjerm');
+  return [h('div', { class: 'graf-hode' }, tittel, knapp),
+    h('div', { class: 'graf-flate', onClick: apne }, gjaeringsGraf(...args))];
 }
 function lukkGraf() { if (history.state && history.state.graf) history.back(); else fjernGraf(); }
 function fjernGraf() {
@@ -3247,18 +3273,33 @@ function tegnGrafStor() {
   const skala = flate.clientWidth > 1000 ? 1.6 : 1.3;
   const mal = { W: Math.round(flate.clientWidth / skala), H: Math.round(flate.clientHeight / skala), form: _graf.form };
   const svg = gjaeringsGraf(..._graf.args, mal);
-  const strek = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  strek.setAttribute('stroke', 'var(--color-text)'); strek.setAttribute('stroke-width', '1'); strek.setAttribute('visibility', 'hidden');
-  svg.appendChild(strek);
-  lest.textContent = window.matchMedia('(hover: hover)').matches ? 'Før musa over grafen for å lese av' : 'Dra fingeren over grafen for å lese av';
+  /* Avlesningen: strek, punkt på hver kurve og en boks med tallene ved streken. */
+  const merke = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  merke.setAttribute('class', 'gs-merke');
+  svg.appendChild(merke);
+  lest.textContent = window.matchMedia('(hover: hover)').matches ? 'Flytt musa over grafen for å se tallene' : 'Dra fingeren over grafen for å se tallene';
+  let sted = null;
+  const vis = x => {
+    const a = svg._avles(x); sted = a.x;
+    const b = Math.max(...a.linjer.map(l => l.length)) * 5.6 + 16, hoyde = a.linjer.length * 14 + 9;
+    const bx = a.x + 10 + b > a.hoyre ? a.x - 10 - b : a.x + 10, by = a.topp + 20;
+    merke.replaceChildren(); lest.textContent = '';
+    const ny = (navn, attr, tekst) => { const e = document.createElementNS(merke.namespaceURI, navn); for (const k in attr) e.setAttribute(k, attr[k]); if (tekst) e.textContent = tekst; merke.appendChild(e); };
+    ny('line', { x1: a.x, x2: a.x, y1: a.topp, y2: a.bunn, stroke: 'var(--color-text)', 'stroke-width': 1 });
+    if (a.yTemp != null) {
+      ny('circle', { cx: a.x, cy: a.yTemp, r: 4, fill: 'var(--color-neutral-600)', stroke: '#fff', 'stroke-width': 1.5 });
+      ny('circle', { cx: a.x, cy: a.yAndel, r: 4, fill: 'var(--color-accent-2-500)', stroke: '#fff', 'stroke-width': 1.5 });
+    }
+    ny('rect', { x: bx, y: by, width: b, height: hoyde, rx: 7, fill: '#fff', stroke: 'var(--color-neutral-300)' });
+    a.linjer.forEach((l, i) => ny('text', { x: bx + 8, y: by + 15 + i * 14, 'font-size': 10.5, 'font-weight': i ? 600 : 800,
+      fill: ['var(--color-text)', 'var(--color-neutral-700)', 'var(--color-accent-2-700)'][i] }, l));
+  };
   const les = e => {
     const k = flate.getBoundingClientRect();
-    const a = svg._avles((snudd ? e.clientY - k.top : e.clientX - k.left) / skala);
-    ['x1', 'x2'].forEach(n => strek.setAttribute(n, a.x)); strek.setAttribute('y1', a.topp); strek.setAttribute('y2', a.bunn);
-    strek.setAttribute('visibility', 'visible');
-    lest.textContent = a.tekst;
+    vis((snudd ? e.clientY - k.top : e.clientX - k.left) / skala);
   };
   flate.addEventListener('pointerdown', les); flate.addEventListener('pointermove', les);
+  _graf.flytt = d => vis((sted == null ? mal.W / 2 : sted) + d * mal.W / 120);
   flate.appendChild(svg);
 }
 window.addEventListener('resize', () => { if (_graf) tegnGrafStor(); });
@@ -3466,6 +3507,26 @@ function tegnTimerpanel() {
   return boks;
 }
 
+function aktivtSteg(K) {
+  const i = K.findIndex(x => x.id === S.aktivStegId);
+  return i >= 0 ? i : Math.min(Math.max(0, S.aktivSteg || 0), K.length - 1);
+}
+function settAktivtSteg(K, j) {
+  const n = Math.min(Math.max(0, j), K.length - 1);
+  S.aktivSteg = n; S.aktivStegId = K[n] ? K[n].id : null; oppdater();
+}
+/* PC: hele prosessen på topplinja, med klokkeslett. Trykk for å gå til steget. */
+function tegnProsesslinje(K) {
+  const i = aktivtSteg(K);
+  return h('ol', { class: 'prosesslinje' }, ...K.map((s, j) => {
+    const gjort = stegGjort(s.id), kv = stegKv(s.id);
+    return h('li', { class: (gjort ? 'gjort' : '') + (j === i ? ' paa' : '') },
+      h('button', { 'aria-current': j === i ? 'step' : null, title: kv && kv.notat ? kv.notat : null, onClick: () => settAktivtSteg(K, j) },
+        h('span', { class: 'pl-nr' }, gjort ? '✓' : String(j + 1)),
+        h('span', { class: 'pl-navn' }, s.navn),
+        h('span', { class: 'pl-tid' }, klokke(s.tid))));
+  }));
+}
 function tegnProsess(r, K) {
   const wrap = h('div');
   const tp = tegnTimerpanel();
@@ -3482,16 +3543,13 @@ function tegnProsess(r, K) {
   /* Aktivt steg identifiseres på ID, ikke posisjon.
      Slår man på autolyse eller et frøtillegg, settes et nytt steg inn FORAN i
      kjeden, og den lagrede indeksen pekte plutselig på et helt annet steg. */
-  let i = K.findIndex(x => x.id === S.aktivStegId);
-  if (i < 0) i = Math.min(Math.max(0, S.aktivSteg || 0), K.length - 1);
-  const settSteg = j => {
-    const n = Math.min(Math.max(0, j), K.length - 1);
-    S.aktivSteg = n; S.aktivStegId = K[n] ? K[n].id : null; oppdater();
-  };
+  const i = aktivtSteg(K);
+  const settSteg = j => settAktivtSteg(K, j);
   /* Grønn hake kommer fra KVITTERINGEN, ikke fra hvor du står i lista: et steg
      er gjort når du har fullført (eller hoppet over) det med knapp — å bla seg
      forbi teller ikke (Bjørn 01.08). */
-  wrap.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:12px' },
+  // På PC står alle stegene på topplinja (tegnProsesslinje), så prikkene og lista utgår.
+  if (!erPC.matches) wrap.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:12px' },
     h('div', { class: 'framdrift', style: 'flex:1;margin:0' }, ...K.map((s, j) =>
       h('div', { class: 'prikk' + (stegGjort(s.id) ? ' gjort' : j === i ? ' naa' : '') }))),
     h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);white-space:nowrap;font-variant-numeric:tabular-nums' }, 'steg ' + (i + 1) + ' av ' + K.length)));
@@ -3503,8 +3561,8 @@ function tegnProsess(r, K) {
     h('button', { class: 'btn btn-primary', style: 'flex:1', disabled: i === K.length - 1 ? '' : null, onClick: () => settSteg(i + 1) }, 'Neste ›')));
 
   nySpalte(wrap);
-  wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Hele prosessen · totalt ' + fmt(K.totalT, 1) + ' t'));
-  K.forEach((s, j) => {
+  if (!erPC.matches) wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Hele prosessen · totalt ' + fmt(K.totalT, 1) + ' t'));
+  if (!erPC.matches) K.forEach((s, j) => {
     const gjort = stegGjort(s.id);
     const kvI = stegKv(s.id);
     wrap.appendChild(h('button', { class: 'valgkort' + (j === i ? ' paa' : ''), style: 'min-height:48px', onClick: () => settSteg(j) },
@@ -4353,7 +4411,7 @@ function loggRediger(b, i) {
   boks.appendChild(h('div', { class: 'felt-label' }, 'Bilder'));
   const rad = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px' });
   (b.bilder || []).forEach((bl, j) => rad.appendChild(h('div', { style: 'position:relative' },
-    h('img', { src: bildeSrc(bl), alt: 'Bilde ' + (j + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-neutral-300);display:block' }),
+    h('img', { src: bildeSrc(bl), alt: 'Bilde ' + (j + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-kant);display:block' }),
     h('button', { 'aria-label': 'Fjern bilde ' + (j + 1), class: 'bilde-fjern',
       onClick: () => { slettSkyBilde(bl); settFelt('bilder', (b.bilder || []).filter((_, k) => k !== j)); oppdater(); } }, '×'))));
   if ((b.bilder || []).length < 3) {
@@ -4460,9 +4518,9 @@ function tegnBildeVelger() {
     'aria-label': 'Velg bilde', onchange: e => leggTilBilde(e.target.files && e.target.files[0]) });
   const rad = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px' });
   (S.lgBilder || []).forEach((b, i) => rad.appendChild(h('div', { style: 'position:relative' },
-    h('img', { src: bildeSrc(b), alt: 'Bilde ' + (i + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-neutral-300);display:block' }),
+    h('img', { src: bildeSrc(b), alt: 'Bilde ' + (i + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-kant);display:block' }),
     h('button', { 'aria-label': 'Fjern bilde ' + (i + 1),
-      style: 'position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:999px;border:1px solid var(--color-neutral-300);background:#fff;color:var(--color-danger);font-weight:800;line-height:1;cursor:pointer;padding:0',
+      style: 'position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:999px;border:1px solid var(--color-kant);background:#fff;color:var(--color-danger);font-weight:800;line-height:1;cursor:pointer;padding:0',
       onClick: () => { slettSkyBilde(b); S.lgBilder = (S.lgBilder || []).filter((_, j) => j !== i); oppdater(); } }, '×'))));
   if ((S.lgBilder || []).length < 3) {
     rad.appendChild(h('button', { class: 'bilde-ny', 'aria-label': 'Ta bilde', onClick: () => inpKam.click() }, kameraIkon(22)));
@@ -5676,7 +5734,11 @@ async function hentDelteKalibreringer() {
 /* Tastatur i bildevisningen: Esc lukker, piler blar. Én lytter for hele appen —
    den sjekker selv om visningen er åpen, så den trenger aldri av- og påmelding. */
 document.addEventListener('keydown', e => {
-  if (_graf) { if (e.key === 'Escape') lukkGraf(); return; }
+  if (_graf) {
+    if (e.key === 'Escape') lukkGraf();
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); _graf.flytt(e.key === 'ArrowLeft' ? -1 : 1); }
+    return;
+  }
   if (!S.bildeVis) {
     // Det historiske regnskapsarket fra loggen lukker også på Esc — men bare
     // når bildevisningen ikke ligger over: innerste lag først.

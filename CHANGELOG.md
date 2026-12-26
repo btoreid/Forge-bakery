@@ -7,6 +7,19 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Kontrast, prosesslinje, hel bredde og tekststørrelse
+
+**Kontrast (telefon og PC):** dempet tekst er minst 7:1 på alle flater, rammer på det man kan
+trykke på er minst 3:1 (`--color-kant`), og valgt kort og menypunkt er tydelig markert.
+`tester/test-kontrast.js` måler alle skjermene.
+**PC:** stegene i prosessen står på topplinja (`tegnProsesslinje`), innholdet bruker hele
+bredden, og tekststørrelsen (100–175 %) velges nede til venstre og lagres på maskinen
+(`forgebakery.v2.tekst`, `tegnTekstvalg`).
+**Grafen:** trykk på selve grafen åpner fullskjerm, og tallene står ved streken når man
+flytter seg. Piltastene virker også.
+
+---
+
 ## 26.12.2026 — Grafen i fullskjerm, og eltingen i grafen
 
 «Fullskjerm» ved gjæringsgrafen på Tid, i deigregnskapet og i loggen (`grafKnapp`, `tegnGrafStor`

@@ -51,11 +51,11 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   // først) — heller ingen markør. Midt i gjæringen skal den vises.
   await page.click('.toggle2 button:has-text("Start nå")');
   await page.waitForTimeout(300);
-  svg = await page.locator('.kort:has-text("Gjæringen over tid") svg').innerHTML();
+  svg = await page.locator('.kort:has-text("Gjæringen over tid") svg[width="100%"]').innerHTML();
   ok('ingen nå-markør rett etter start (før bulk)', !svg.includes('>nå<'));
   await page.evaluate(() => { window.__FB.S.ferdigMs = Date.now() + 4 * 3600000; window.__FB.render(); });
   await page.waitForTimeout(200);
-  svg = await page.locator('.kort:has-text("Gjæringen over tid") svg').innerHTML();
+  svg = await page.locator('.kort:has-text("Gjæringen over tid") svg[width="100%"]').innerHTML();
   ok('nå-markør vises midt i en startet gjæring', svg.includes('>nå<'));
   await page.click('.toggle2 button >> nth=0'); // tilbake til Ferdig
   await page.waitForTimeout(200);
