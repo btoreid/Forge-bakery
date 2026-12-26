@@ -3724,7 +3724,11 @@ function tegnLogg(r) {
 
   if (!S.loggListe.length) {
     wrap.appendChild(h('div', { class: 'tomkort', style: 'margin-top:12px' },
-      h('div', { class: 'hjelpetekst' }, 'Ingen bak logget ennå. Lagre det første når brødet er ute av ovnen — så kan du alltid hente oppskriften tilbake med «Bak dette på nytt».')));
+      h('div', { class: 'hjelpetekst' }, 'Ingen bak logget ennå. Lagre det første når brødet er ute av ovnen — så kan du alltid hente oppskriften tilbake med «Bak dette på nytt».'),
+      Sky.bruker() && !gml.svar ? h('button', { class: 'btn btn-full', style: 'margin-top:10px', onClick: () => {
+        gml.aapen = true; render();
+        document.querySelector('.utfelling').scrollIntoView({ block: 'start' });
+      } }, 'Hent baket ditt fra den gamle appen') : null));
   } else {
     wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Tidligere bakeøkter'));
     // Nyeste først, men med den EKTE indeksen i behold — reverse() på en kopi
@@ -4835,6 +4839,8 @@ async function hentGammel() {
     gml.svar = await kontrollerInnhenting(res);
   } catch (e) { gml.feil = (e && e.message) || 'Noe gikk galt.'; }
   gml.jobber = null; render();
+  const kvittering = document.querySelector('.konsekvens[role=status]');
+  if (gml.svar && kvittering) kvittering.scrollIntoView({ block: 'center' });       // loggen over har nettopp vokst
 }
 /* Tallene «etter» telles i skyen, ikke i det appen tror den har sendt. */
 async function kontrollerInnhenting(res) {

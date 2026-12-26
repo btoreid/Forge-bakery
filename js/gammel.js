@@ -14,7 +14,7 @@ async function kall(sti, valg, token) {
   try {
     svar = await fetch(URL_ + sti, Object.assign({}, valg, {
       headers: Object.assign({ apikey: NOKKEL }, token ? { Authorization: 'Bearer ' + token } : {}, (valg && valg.headers) || {}),
-      credentials: 'omit', referrerPolicy: 'no-referrer'
+      credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(45000)
     }));
   } catch (e) { throw new Error('Får ikke kontakt med den gamle skyen. Er du på nett?'); }
   if (!svar.ok) {

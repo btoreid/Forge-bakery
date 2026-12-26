@@ -1,6 +1,7 @@
 /* Innlogging, synk, bilder, tilgangsregler, sletting, overføring og deling, mot Firebase-emulatorene.
    Kjør først  npm run emulator  i verktoy/ (Auth 9099, Firestore 8080, Storage 9199), så denne.
-   Den gamle Supabase-en etterlignes i testen. Ligger en ekte eksport i FB_EKSPORT, brukes den. */
+   Den gamle Supabase-en etterlignes i testen. Ligger en ekte eksport i FB_EKSPORT, brukes den.
+   Henger bildeopplastingen, er det Storage-emulatoren som har låst seg etter en avbrutt kjøring: start emulatorene på nytt. */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const B = 'http://localhost:8123/', PRO = 'demo-forge-bakery';

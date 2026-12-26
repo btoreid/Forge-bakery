@@ -978,3 +978,18 @@ table.tall th, table.tall td { text-align: right; padding: 3px 0; }
 table.tall th:first-child, table.tall td:first-child { text-align: left; }
 .delt { padding: 14px 2px 8px; }
 .stegliste { margin: 8px 0 0; padding-left: 22px; font-size: .86rem; line-height: 1.6; }
+.topp:empty { padding-bottom: 0; border-bottom: 0; }
+.port-logo img { clip-path: circle(37%); }          /* logofila har en litt annen krem enn appen */
+.port .kort { margin-top: 14px; }
+.tomkort { margin-bottom: 12px; }
+/* Tall og enhet hører sammen, så det er navnet som brytes når det er trangt. */
+:is(.regnskap-ark, .regnskap-ark-flat) .regnskap .rad { gap: 8px; }
+:is(.regnskap-ark, .regnskap-ark-flat) .regnskap .rad b { white-space: nowrap; }
+:is(.regnskap-ark, .regnskap-ark-flat) .regnskap .rad span:first-child { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 350px) {
+  :is(.regnskap-ark, .regnskap-ark-flat) .regnskap { grid-template-columns: 1fr; gap: 2px; }
+  .tid-rad { grid-template-columns: auto minmax(0, auto) 1fr auto; column-gap: 6px; }
+  .tid-merke { grid-column: 1 / -1; }
+  .tid-dag { grid-column: 1; }
+  .tid-under { grid-column: 1 / -1; }
+}
