@@ -445,7 +445,8 @@ function ikonSvg(name) {
     tid: () => { C(12, 12, 9); P('M12 7v5l3 2'); },
     prosess: () => { P('M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z'); },
     logg: () => { P('M12 7v13'); P('M3 17a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'); },
-    oppslag: () => { C(11, 11, 7); P('m21 21-4.3-4.3'); }
+    oppslag: () => { C(11, 11, 7); P('m21 21-4.3-4.3'); },
+    fullskjerm: () => { P('M8 3H3v5'); P('M16 3h5v5'); P('M8 21H3v-5'); P('M16 21h5v-5'); }
   }[name] || (() => {}))();
   return svg;
 }
@@ -787,6 +788,7 @@ function bytt(id) {
 }
 window.addEventListener('popstate', e => {
   // Innerste lag først: overlegg lukkes før man forlater skjermen.
+  if (_graf) { fjernGraf(); return; }
   if (S.bildeVis) { S.bildeVis = null; oppdater(); nyHistorikk(); return; }
   if (S.lgRegnskap) { S.lgRegnskap = null; oppdater(); nyHistorikk(); return; }
   if (S.nyStartBekreft) { S.nyStartBekreft = false; oppdater(); nyHistorikk(); return; }
@@ -1004,14 +1006,15 @@ function regnskapGraf(r, K) {
   const pts = planProfil(r.planTrinn, r.gjaerModell, r.masseKg, { antall: S.antall, lokk: S.lokk, fulltKjol: S.fulltKjol });
   if (!pts || pts.length <= 2) return null;
   const bulkStart = (K.find(x => x.id === 'trinn-0') || {}).tid || K.start;
+  const visNaa = S.tidModus === 'start';
   return h('div', { style: 'margin-top:12px' },
-    h('div', { class: 'ark-tittel' }, 'Gjæringen over tid'),
+    h('div', { class: 'graf-hode' }, h('div', { class: 'ark-tittel' }, 'Gjæringen over tid'), grafKnapp(pts, r, bulkStart, visNaa, K)),
     // K MÅ med: uten den finner ikke grafen forferment-steget, og da forsvant
     // bigaen og klokkeslettene stemte ikke med planen — men bare i DENNE
     // mini-utgaven, ikke på Tid (Bjørn 01.08, «bigaen borte — hva skjedde?»).
-    gjaeringsGraf(pts, r, bulkStart, S.tidModus === 'naa', K),
+    gjaeringsGraf(pts, r, bulkStart, visNaa, K),
     h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:2px' },
-      'Grønn kurve: andel av gjæringen som er gjort (høyre akse). Stiplet: deigtemperatur (venstre).'));
+      'Grønn kurve: andel av gjæringen som er gjort (høyre akse). Stiplet: deigtemperatur (venstre). Brunt felt: elting.'));
 }
 
 const sep = () => h('span', { class: 'sep' }, ' · ');
@@ -2737,15 +2740,9 @@ function tegnTid(r, K) {
     // en nå-strek i en ikke-startet gjæring ville pekt på ingenting.
     const visNaa = S.tidModus === 'start';
     wrap.appendChild(h('div', { class: 'kort' },
-      h('div', { class: 'kort-num' }, 'Gjæringen over tid'),
+      h('div', { class: 'graf-hode' }, h('div', { class: 'kort-num' }, 'Gjæringen over tid'), grafKnapp(pts, r, bulkStart, visNaa, K)),
       gjaeringsGraf(pts, r, bulkStart, visNaa, K),
-      h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:.76rem;color:var(--color-neutral-600)' },
-        legendePrikk('var(--color-accent-2-500)', 'Akkumulert gjæring (høyre)'),
-        legendePrikk('var(--color-neutral-500)', 'Deigtemp (venstre)'),
-        legendePrikk('var(--color-accent-500)', 'Gjæringsfart'),
-        legendePrikk('var(--color-accent-2-700)', 'Halvveis'),
-        r.ffPaa ? legendePrikk('var(--color-accent-2-500)', 'Forfermentens del (stiplet)') : null,
-        visNaa ? legendePrikk('var(--color-danger)', 'Nå') : null),
+      grafLegende(r, visNaa),
       h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:8px;line-height:1.45' },
         'Arealet under fartskurven er dosen. Grønne bånd er kald heving (≤ 12 °C), varme bånd romtemperatur — se hvordan farten stuper i kulda og skyter fart igjen når deigen tempereres.' +
         (r.ffPaa ? ' Gjæringen starter i forfermentbåndet: den stiplede grønnkurven er forfermentens del av totalen, og deigens kurve fortsetter derfra til 100 % — den starter ikke på null, for forfermentens gjæring er alt gjort når deigen eltes. Den stiplede grå broen opp til deigtempen er eltingen (varmt vann + friksjon).' : ''))));
@@ -2988,10 +2985,12 @@ function maskinInfoPanel(r) {
 /* SVG-graf: fasebånd, temp- og gjæringsakser, gjæringsfart (areal), akkumulert
    dose (hovedkurve), deigtemp, halvveismerke, klokkeslett og «nå»-markør.
    `bulkStart` er Date-en for når gjæringen (bulk) begynner — gir ekte klokke. */
-function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
+function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   const NS = 'http://www.w3.org/2000/svg';
-  const W = 360, H = 210;
-  const pad = { l: 30, r: 30, t: 30, b: 30 };
+  // `stor` = fullskjerm: { W, H, form }. Flere enheter i bredden, samme skriftstørrelse.
+  const W = stor ? stor.W : 360, H = stor ? stor.H : 210;
+  const form = stor ? stor.form : S.form;
+  const pad = stor ? { l: 40, r: 48, t: 30, b: 24 } : { l: 30, r: 30, t: 30, b: 30 };
   const iW = W - pad.l - pad.r, iH = H - pad.t - pad.b;
   const trinn = r.planTrinn || [];
   const totalT = pts[pts.length - 1].t || 1;
@@ -3005,7 +3004,13 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
      23:06), og det leste som en feil. Forfermentens tider hentes fra KJEDEN
      (samme kilde som stegene), så de følger enhver endring lengre opp. */
   const ffSteg = (K && K.find) ? K.find(x => x.id === 'ff') : null;
-  const tMin = ffSteg ? Math.min(0, (ffSteg.tid.getTime() - startMs) / 3600000) : 0;
+  /* Eltingen ligger FØR bulk. Uten forferment begynte aksen først etterpå, og
+     eltingen var ikke med i det hele tatt. */
+  const eltSteg = (K && K.find) ? K.find(x => x.id === 'elt') : null;
+  const timerFraBulk = steg => (steg.tid.getTime() - startMs) / 3600000;
+  const elt = eltSteg ? { fra: timerFraBulk(eltSteg), til: timerFraBulk(eltSteg) + eltSteg.varighet / 60 } : null;
+  const tMin = Math.min(0, ffSteg ? timerFraBulk(ffSteg) : 0, elt ? elt.fra : 0);
+  let ffLes = null;   // forfermentens verdier til avlesningen i fullskjerm
   const span = totalT - tMin || 1;
   /* Forfermentens DEL av totalgjæringen. Motoren senker deigens måldose når
      forfermenten bidrar (maalDoseFor), så andelen er differansen mellom målet
@@ -3069,6 +3074,7 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
       for (let i = 1; i <= 40; i++) akk.push(akk[i - 1] + rateFactor((temps[i - 1] + temps[i]) / 2) * dt);
       const tot = akk[40] || 1;
       let ml = '';
+      ffLes = t => { const i = Math.min(40, Math.max(0, Math.round((t - tMin) / dt))); return { temp: temps[i], andel: ffShare * akk[i] / tot }; };
       akk.forEach((a, i) => { ml += `${i ? 'L' : 'M'} ${n(X(tMin + i * dt))} ${n(Yd(ffShare * a / tot))} `; });
       s += `<path d="${ml}" fill="none" stroke="var(--color-accent-2-500)" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.75"/>`;
       // Bind sammen med deigkurven over elte-gapet (samme nivå, ingen gjæring
@@ -3099,7 +3105,7 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
     if (i > 0) s += `<line x1="${n(x0)}" y1="${pad.t}" x2="${n(x0)}" y2="${pad.t + iH}" stroke="var(--color-neutral-300)" stroke-dasharray="3 3"/>`;
     const midt = (x0 + x1) / 2;
     if (br > 42 && midt - sistLabelX > 62) {
-      const fullt = trinnNavn(tr, S.form), navn = br < 110 ? String(fullt).split(/[,·(]/)[0].trim() : fullt;
+      const fullt = trinnNavn(tr, form), navn = br < 110 ? String(fullt).split(/[,·(]/)[0].trim() : fullt;
       s += `<text x="${n(midt)}" y="${pad.t - 15}" fill="var(--color-neutral-700)" font-size="9.5" font-weight="700" text-anchor="middle">${esc(navn)}</text>`;
       s += `<text x="${n(midt)}" y="${pad.t - 5}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="middle">${fmt(tr.timer, tr.timer < 10 ? 1 : 0)} t · ${fmt(tr.miljo, 0)}°</text>`;
       sistLabelX = midt;
@@ -3121,6 +3127,12 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
   // Leser man den mot venstre akse, ser det ut som deigen når 30 °C mens den
   // står i kjøleskapet. Fargen knytter hvert tall til riktig kurve.
   [0, 50, 100].forEach(p => s += `<text x="${pad.l + iW + 5}" y="${n(Yd(p / 100) + 3)}" fill="var(--color-accent-2-700)" font-weight="700" font-size="8.5">${p}%</text>`);
+
+  // Eltingen: smal på en lang tidslinje, derfor kraftig farge og minst 4 enheter bred.
+  if (elt) {
+    const b = Math.max(4, X(elt.til) - X(elt.fra)), x = (X(elt.fra) + X(elt.til)) / 2 - b / 2;
+    s += `<rect class="graf-elt" x="${n(x)}" y="${pad.t}" width="${n(b)}" height="${iH}" fill="var(--color-accent-700)" opacity="0.5"/>`;
+  }
 
   // Gjæringsfart som areal — arealet under kurven ER dosen.
   let area = `M ${n(X(0))} ${n(pad.t + iH)}`;
@@ -3162,7 +3174,8 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
   // X-akse med klokkeslett — fra prosessens FAKTISKE start (forfermenten om den
   // er med), så aksen viser de samme klokkeslettene som planen over.
   s += `<line x1="${pad.l}" y1="${pad.t + iH}" x2="${pad.l + iW}" y2="${pad.t + iH}" stroke="var(--color-neutral-400)"/>`;
-  const steg = span <= 8 ? 2 : span <= 18 ? 4 : span <= 30 ? 6 : 8;
+  const steg = stor ? [1, 2, 3, 4, 6, 8, 12].find(v => span / v * 48 <= iW) || 24
+    : span <= 8 ? 2 : span <= 18 ? 4 : span <= 30 ? 6 : 8;
   for (let t = tMin; t <= totalT + 0.01; t += steg) {
     s += `<line x1="${n(X(t))}" y1="${pad.t + iH}" x2="${n(X(t))}" y2="${pad.t + iH + 4}" stroke="var(--color-neutral-400)"/>`;
     s += `<text x="${n(X(t))}" y="${pad.t + iH + 15}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="middle">${klAv(t)}</text>`;
@@ -3172,12 +3185,92 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K) {
   s += `<text x="${pad.l - 5}" y="${pad.t - 6}" fill="var(--color-neutral-600)" font-weight="700" font-size="8" text-anchor="end">°C deig</text>`;
   s += `<text x="${pad.l + iW + 5}" y="${pad.t - 6}" fill="var(--color-accent-2-700)" font-weight="700" font-size="8">% gjæring</text>`;
 
+  // Eltemerket tegnes til slutt, så ingen kurve går over teksten.
+  if (elt) {
+    const tekst = 'Elting ' + klAv(elt.fra) + '–' + klAv(elt.til), b = tekst.length * 4.7 + 10;
+    const midt = (X(elt.fra) + X(elt.til)) / 2;
+    const x = Math.min(Math.max(midt - b / 2, pad.l), pad.l + iW - b);
+    s += `<rect x="${n(x)}" y="${pad.t + 2}" width="${n(b)}" height="13" rx="6.5" fill="var(--color-accent-700)"/>`;
+    s += `<text x="${n(x + b / 2)}" y="${pad.t + 11.5}" fill="#fff" font-size="8.5" font-weight="800" text-anchor="middle">${tekst}</text>`;
+  }
+
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   svg.setAttribute('width', '100%');
   svg.setAttribute('style', 'display:block;overflow:visible');
   svg.innerHTML = s;
+  if (stor) svg._avles = enhetX => {
+    const t = Math.min(totalT, Math.max(tMin, tMin + (enhetX - pad.l) / iW * span));
+    const steget = (K || []).filter(x => timerFraBulk(x) <= t + 1e-6).pop();
+    const p = t >= 0 ? pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a) : null;
+    const v = p ? { temp: p.temp, andel: ffShare + (1 - ffShare) * p.dose / doseMax }
+      : ffLes && t <= tMin + ffSteg.varighet / 60 ? ffLes(t) : null;
+    return { x: X(t), topp: pad.t, bunn: pad.t + iH,
+      tekst: [klAv(t), steget ? steget.navn : null, v ? grader(v.temp, 0) + (t < 0 ? ' i forfermenten' : '') : null, v ? fmt(v.andel * 100, 0) + ' % gjæring' : null].filter(Boolean).join(' · ') };
+  };
   return svg;
+}
+
+/* ---------- Grafen i fullskjerm ----------
+   Et eget lag over hele appen, tegnet på nytt i skjermens egne mål. På en
+   telefon som holdes stående ligger grafen på tvers, så den får hele lengden:
+   appen er låst til stående, og snur seg ikke selv når telefonen snus. */
+let _graf = null;   // { args, form, tilbake }
+function grafKnapp(...args) {
+  return h('button', { class: 'graf-knapp', 'aria-label': 'Vis grafen i fullskjerm', onClick: e => {
+    e.stopPropagation();
+    _graf = { args, form: S.form, tilbake: e.currentTarget };
+    // Eget steg i historikken, så tilbakeknappen lukker grafen og ikke appen.
+    try { history.pushState({ skjerm: S.skjerm, graf: true }, ''); } catch (x) {}
+    tegnGrafStor();
+    byId('grafstor').querySelector('.gs-lukk').focus();
+  } }, ikonSvg('fullskjerm'), 'Fullskjerm');
+}
+function lukkGraf() { if (history.state && history.state.graf) history.back(); else fjernGraf(); }
+function fjernGraf() {
+  const lag = byId('grafstor'); if (lag) lag.remove();
+  if (_graf && _graf.tilbake.isConnected) _graf.tilbake.focus();
+  _graf = null;
+}
+function tegnGrafStor() {
+  const gml = byId('grafstor'); if (gml) gml.remove();
+  if (!_graf) return;
+  const [, r, , visNaa] = _graf.args;
+  const snudd = innerWidth < 600 && innerHeight > innerWidth;
+  const flate = h('div', { class: 'gs-flate' }), lest = h('div', { class: 'gs-lest', 'aria-live': 'polite' });
+  const lag = h('div', { class: 'grafstor' + (snudd ? ' snudd' : ''), id: 'grafstor', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Gjæringen over tid i fullskjerm',
+    style: snudd ? 'width:' + innerHeight + 'px;height:' + innerWidth + 'px;left:' + innerWidth + 'px' : null },
+    h('div', { class: 'gs-topp' }, h('h2', null, 'Gjæringen over tid'), lest,
+      h('button', { class: 'gs-lukk', 'aria-label': 'Lukk fullskjerm', onClick: lukkGraf }, '✕')),
+    flate, grafLegende(r, visNaa));
+  byId('telefon').appendChild(lag);
+  const skala = flate.clientWidth > 1000 ? 1.6 : 1.3;
+  const mal = { W: Math.round(flate.clientWidth / skala), H: Math.round(flate.clientHeight / skala), form: _graf.form };
+  const svg = gjaeringsGraf(..._graf.args, mal);
+  const strek = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  strek.setAttribute('stroke', 'var(--color-text)'); strek.setAttribute('stroke-width', '1'); strek.setAttribute('visibility', 'hidden');
+  svg.appendChild(strek);
+  lest.textContent = window.matchMedia('(hover: hover)').matches ? 'Før musa over grafen for å lese av' : 'Dra fingeren over grafen for å lese av';
+  const les = e => {
+    const k = flate.getBoundingClientRect();
+    const a = svg._avles((snudd ? e.clientY - k.top : e.clientX - k.left) / skala);
+    ['x1', 'x2'].forEach(n => strek.setAttribute(n, a.x)); strek.setAttribute('y1', a.topp); strek.setAttribute('y2', a.bunn);
+    strek.setAttribute('visibility', 'visible');
+    lest.textContent = a.tekst;
+  };
+  flate.addEventListener('pointerdown', les); flate.addEventListener('pointermove', les);
+  flate.appendChild(svg);
+}
+window.addEventListener('resize', () => { if (_graf) tegnGrafStor(); });
+function grafLegende(r, visNaa) {
+  return h('div', { class: 'graf-legende' },
+    legendePrikk('var(--color-accent-2-500)', 'Akkumulert gjæring (høyre)'),
+    legendePrikk('var(--color-neutral-500)', 'Deigtemp (venstre)'),
+    legendePrikk('var(--color-accent-500)', 'Gjæringsfart'),
+    legendePrikk('var(--color-accent-700)', 'Elting'),
+    legendePrikk('var(--color-accent-2-700)', 'Halvveis'),
+    r.ffPaa ? legendePrikk('var(--color-accent-2-500)', 'Forfermentens del (stiplet)') : null,
+    visNaa ? legendePrikk('var(--color-danger)', 'Nå') : null);
 }
 /* Memoiser plan-forhåndsvisningene (teknisk #7): signaturen utelater melTemp,
    eltMin og maskin fordi de bare påvirker vanntemperaturen — ikke løft, gjær
@@ -5583,6 +5676,7 @@ async function hentDelteKalibreringer() {
 /* Tastatur i bildevisningen: Esc lukker, piler blar. Én lytter for hele appen —
    den sjekker selv om visningen er åpen, så den trenger aldri av- og påmelding. */
 document.addEventListener('keydown', e => {
+  if (_graf) { if (e.key === 'Escape') lukkGraf(); return; }
   if (!S.bildeVis) {
     // Det historiske regnskapsarket fra loggen lukker også på Esc — men bare
     // når bildevisningen ikke ligger over: innerste lag først.

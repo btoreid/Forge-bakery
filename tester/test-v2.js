@@ -45,7 +45,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   ok('plankort har margin-bottom 8px', mb === '8px', mb);
 
   // 5: ingen nå-markør i Ferdig-modus
-  let svg = await page.locator('.kort:has-text("Gjæringen over tid") svg').innerHTML();
+  let svg = await page.locator('.kort:has-text("Gjæringen over tid") svg[width="100%"]').innerHTML();
   ok('ingen nå-markør i Ferdig-modus', !svg.includes('>nå<'));
   // …i Start nå-modus rett etter start er nå fortsatt FØR bulk (elting m.m.
   // først) — heller ingen markør. Midt i gjæringen skal den vises.

@@ -7,6 +7,16 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Grafen i fullskjerm, og eltingen i grafen
+
+«Fullskjerm» ved gjæringsgrafen på Tid, i deigregnskapet og i loggen (`grafKnapp`, `tegnGrafStor`
+i `app-v2.js`). På telefon ligger grafen på tvers. Musa eller fingeren leser av klokkeslett, steg,
+temperatur og gjæring. Eltingen er et brunt felt med klokkeslett, og tidslinja begynner nå før
+eltingen også uten forferment. «Nå»-streken virker også i deigregnskapet (sjekket på en verdi
+som ikke finnes). Test: `tester/test-graf.js`.
+
+---
+
 ## 26.12.2026 — PC-versjon
 
 Samme app, innlogging og data, med eget oppsett fra 960 px bredde: meny til venstre og to
