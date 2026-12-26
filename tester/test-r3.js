@@ -110,7 +110,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   console.log('— Logg: bilder og sikkerhetskopi —');
   /* Loggskjemaet (navn, bilder, «Lagre baket») er SISTE STEG I PROSESS;
      Logg-skjermen er historikken og sikkerhetskopien. */
-  await page.click('#bunnmeny button:has-text("Logg")');
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Innstillinger")');
   await page.waitForTimeout(250);
   ok('backup-kort finnes', await page.locator('.kort:has-text("Sikkerhetskopi")').count() === 1);
   await page.click('#bunnmeny button:has-text("Prosess")');
@@ -134,6 +134,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   ok('loggpost viser bildet', await page.locator('.kort:has-text("Testbak med bilde") img').count() === 1);
   ok('bildevelgeren er tømt etter lagring', await page.evaluate(() => window.__FB.S.lgBilder.length) === 0);
   // nedlasting av kopi
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Innstillinger")');
   const [nedlasting] = await Promise.all([
     page.waitForEvent('download'),
     page.click('button:has-text("Last ned kopi")')
@@ -146,9 +147,10 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   await page.evaluate(() => { localStorage.removeItem('forgebakery.v2'); });
   await page.reload();
   await page.waitForTimeout(400);
-  await page.click('#bunnmeny button:has-text("Logg")');
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Bakelogg")');
   await page.waitForTimeout(200);
   ok('loggen er tom etter sletting', await page.locator('.kort:has-text("Testbak med bilde")').count() === 0);
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Innstillinger")');
   const [velger2] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.click('button:has-text("Hent inn kopi")')
@@ -156,6 +158,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   await velger2.setFiles(kopiSti);
   await page.click('button:has-text("Bare bakene")');
   await page.waitForTimeout(500);
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Bakelogg")');
   ok('kopien gjenopprettet loggen med bilde', await page.locator('.kort:has-text("Testbak med bilde") img').count() === 1);
   await page.screenshot({ path: SHOT('r3-logg') });
 

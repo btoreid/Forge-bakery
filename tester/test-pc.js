@@ -2,7 +2,7 @@
    Kjør: python3 -m http.server 8123 (fra rota), så node test-pc.js */
 const { chromium } = require('playwright');
 const URL = process.env.FB_URL || 'http://localhost:8123/';
-const SKJERMER = ['brodet', 'deigen', 'forferment', 'autolyse', 'tid', 'prosess', 'logg', 'oppslag'];
+const SKJERMER = ['brodet', 'deigen', 'forferment', 'autolyse', 'tid', 'prosess', 'logg', 'innst', 'oppslag'];
 let feil = 0;
 const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ') + navn + (v || mer == null ? '' : ' — ' + JSON.stringify(mer))); };
 
@@ -24,11 +24,11 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
         ut: [...document.querySelectorAll('#telefon *')].some(e => { if (e.closest('#tidslinje')) return false; const k = e.getBoundingClientRect(); return k.width && (k.right > innerWidth + 1 || k.left < -1); }),
         n: document.querySelectorAll('#innhold .spalte').length,
         felt: !!document.querySelector('#bunnlinje.sidefelt'), meny: document.querySelectorAll('#bunnmeny > button').length }));
-      const venterSpalter = ['forferment', 'autolyse', 'oppslag'].includes(id) ? 0 : spalter;
-      const venterFelt = felt && !['logg', 'oppslag'].includes(id);
-      if (r.ut || r.n !== venterSpalter || r.felt !== venterFelt || r.meny !== 8) galt.push([id, r]);
+      const venterSpalter = ['forferment', 'autolyse', 'logg', 'oppslag'].includes(id) ? 0 : spalter;
+      const venterFelt = felt && !['logg', 'innst', 'oppslag'].includes(id);
+      if (r.ut || r.n !== venterSpalter || r.felt !== venterFelt || r.meny !== 7) galt.push([id, r]);
     }
-    ok(w + '×' + h + ': alle åtte skjermer', !galt.length, galt);
+    ok(w + '×' + h + ': alle skjermene', !galt.length, galt);
   }
 
   // Tallet i feltet følger oppskriften, og fokus og rulling holder over spaltene.

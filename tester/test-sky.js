@@ -29,7 +29,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
     return p;
   };
   const inn = (p, id, epost, navn) => p.evaluate(a => Sky._testInnlogging(...a), [id, epost, navn]);
-  const logg = p => p.click('#bunnmeny button:has-text("Logg")');
+  const meny = async (p, navn) => { await p.click('#kontoknapp'); await p.click('.km-rad:has-text("' + navn + '")'); };
+  const logg = p => meny(p, 'Bakelogg'), valg = p => meny(p, 'Innstillinger');
   const ro = p => vent(() => p.evaluate(() => Sky.status().tilstand === 'lagret' || Sky.status().tilstand === 'klar'));
   const S = (p, f, a) => p.evaluate(f, a);
   const fram = p => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -51,7 +52,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   for (const v of ['3', 'For hånd', 'Bakestein', 'Avlang kurv']) await a.click('.oppsett-valg button:text-is("' + v + '")');
   await a.click('button:has-text("Lag oppskriften min")');
   ok('svarene styrer oppskriften', await S(a, () => { const s = __FB.S; return s.antall === 3 && s.maskin === 'hand' && s.utstyr === 'apen' && s.form === 'avlang' && s.standardBrod.antall === 3; }));
-  ok('og appen er åpen', await a.locator('#bunnmeny > button').count() === 8);
+  ok('og appen er åpen', await a.locator('#bunnmeny > button').count() === 7);
   const uid = await S(a, () => Sky.bruker().id);
 
   console.log('— Bak, bilder og synk mellom to enheter —');
@@ -76,6 +77,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('samtidige bak overlever begge', !!await vent(async () => (await liste('brukere/' + uid + '/bak')).length === 3));
   await ro(a); await ro(b); await fram(a); await fram(b);
   ok('begge enhetene viser alle tre', !!await vent(async () => await S(a, () => __FB.S.loggListe.length) === 3 && await S(b, () => __FB.S.loggListe.length) === 3));
+  /* Begge står synlige hele tiden, som en PC på benken mens telefonen brukes. */
+  await S(b, () => { window._tegnet = 0; new MutationObserver(() => window._tegnet++).observe(document.getElementById('innhold'), { childList: true }); });
+  await S(a, () => { __FB.S.loggListe = __FB.S.loggListe.map(x => x.navn === 'Fra B' ? { ...x, notat: 'fra telefonen', endret: Date.now() } : x); __FB.S.hyd = 77; __FB.oppdater(); });
+  ok('en åpen skjerm får nye data uten å lastes på nytt', !!await vent(() => S(b, () => __FB.S.hyd === 77 && __FB.S.loggListe.some(x => x.notat === 'fra telefonen')), 30000));
+  await ro(a); await ro(b); await b.waitForTimeout(2000);
+  const tegnet = await S(b, () => window._tegnet); await b.waitForTimeout(22000);
+  ok('og tegnes ikke på nytt når det ikke er noe nytt', tegnet === await S(b, () => window._tegnet));
+  await b.click('.kort:has-text("Fra B") button:has-text("Rediger")');
+  await b.locator('#innhold textarea:visible').first().focus();
+  await S(a, () => { __FB.S.hyd = 75; __FB.oppdater(); }); await ro(a); await b.waitForTimeout(23000);
+  ok('den som skriver i et felt, blir ikke forstyrret', await S(b, () => __FB.S.hyd === 77 && document.activeElement.tagName === 'TEXTAREA'));
+  await S(b, () => document.activeElement.blur());
+  ok('men får det nye etterpå', !!await vent(() => S(b, () => __FB.S.hyd === 75), 30000));
+  await b.click('button:has-text("Ferdig")');
   const stempel = async () => (await dok('brukere/' + uid)).fields.oppdatert.integerValue;
   await a.waitForTimeout(3500);
   const s1 = await stempel();
@@ -91,7 +106,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await b.context().setOffline(true);
   await legg(b, 'b1000000000004', 'Uten nett');
   ok('appen sier fra at skyen mangler', !!await vent(() => S(b, () => Sky.status().tilstand === 'feil')));
-  await b.click('button:has-text("Logg ut")');
+  await meny(b, 'Logg ut');
   ok('utlogging stoppes når loggen ikke er trygg', !!await vent(() => b.locator('text=Du er fortsatt innlogget').count()) && await S(b, () => __FB.S.loggListe.length) === 4);
   await b.context().setOffline(false);
   ok('sendes når nettet er tilbake', !!await vent(async () => (await liste('brukere/' + uid + '/bak')).length === 4, 25000));
@@ -143,11 +158,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('lenka i e-posten åpner lista', !!await vent(() => a.locator('.folk:has-text("gjest@test.no") button:has-text("Slipp inn")').isVisible()));
   await a.click('button:has-text("Slipp inn")');
   await vent(async () => (await liste('tilgang')).length === 2);
-  await g.click('button:has-text("Prøv igjen")');
-  await vent(() => g.locator('button:has-text("Hopp over")').count());
+  ok('den som venter, slippes inn uten å gjøre noe', !!await vent(() => g.locator('button:has-text("Hopp over")').count(), 30000));
   ok('nye brukere får ikke se importen fra den gamle appen', await g.locator('text=den gamle appen').count() === 0);
   await g.click('button:has-text("Hopp over")');
-  ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny > button').count().then(n => n === 8)));
+  ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny > button').count().then(n => n === 7)));
   ok('med egen, tom logg', await S(g, () => __FB.S.loggListe.length) === 0);
   ok('gjesten styrer ikke tilgangen', await S(g, () => Sky.erAdmin()) === false);
   await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")'); await a.click('button:has-text("Bekreft")');
@@ -172,7 +186,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await fetch(FS + 'tilgang?documentId=ny@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: true }, navn: { stringValue: '' }, lagt: { integerValue: '1' } } }) });
   await inn(n, 'ny', 'ny@test.no');
   ok('styreren ser heller ikke noen henting fra den gamle appen', await n.locator('text=den gamle appen').count() === 0);
-  await n.click('button:has-text("Hopp over")'); await logg(n);
+  await n.click('button:has-text("Hopp over")'); await valg(n);
   const _bilder = {}; JSON.stringify(gammel.loggListe, (k, v) => { if (v && v.sti) _bilder[v.id] = 'data:image/jpeg;base64,' + bildeFil(v.sti).toString('base64'); return v; });
   const inne = path.join(require('os').tmpdir(), 'fb-inn.json'); fs.writeFileSync(inne, JSON.stringify({ ...gammel, _bilder }));
   await n.setInputFiles('input[aria-label="Velg sikkerhetskopi"]', inne); fs.unlinkSync(inne);
@@ -198,6 +212,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   const fil = path.join(require('os').tmpdir(), 'fb-kopi.json'); await ned.saveAs(fil);
   const kopi = JSON.parse(fs.readFileSync(fil));
   ok('kopien har alle bildene', Object.keys(kopi._bilder).length === gBilder.size, Object.keys(kopi._bilder).length);
+  await valg(a);
   await a.setInputFiles('input[aria-label="Velg sikkerhetskopi"]', fil); await a.click('button:has-text("Bare bakene")');
   ok('hentet inn på en annen konto, med bilder', !!await vent(() => S(a, u => { const l = __FB.S.loggListe; return l.length >= 5 && JSON.stringify(l).split('"sti":"' + u).length > 2 && !JSON.stringify(l).includes('"data":'); }, uid)));
   ok('bakene som var der, er der fortsatt', await S(a, () => ['Første', 'Fra A', 'Fra B', 'Uten nett'].every(x => __FB.S.loggListe.some(p => p.navn === x))));
@@ -246,7 +261,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('fersk innlogging sletter ikke hos andre', await kall(medTid(1), 'DELETE', 'brukere/' + uid + '/bak/b1000000000002') === 403);
   ok('og ikke andres tilgang', await kall(medTid(1), 'DELETE', 'tilgang/eier@test.no') === 403);
   const eierFoer = (await liste('brukere/' + uid + '/bak')).length;
-  await k.click('button:has-text("Slett kontoen")');
+  await valg(k); await k.click('button:has-text("Slett kontoen")');
   await S(k, () => { Sky._testBekreft = async () => { throw { code: 'auth/popup-closed-by-user' }; }; });
   await k.click('button:has-text("Slett alt")'); await k.waitForTimeout(500);
   ok('avbrutt bekreftelse sletter ingenting', (await liste('brukere/' + kUid + '/bak')).length === 2 && await k.locator('button:has-text("Slett alt")').count() === 1);
@@ -257,11 +272,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('bildet er borte', await kBilde() === 404);
   ok('ingenting ligger igjen på enheten', await S(k, () => !JSON.stringify(localStorage).includes('Kundens') && !__FB.S.loggListe.length));
   ok('ingen andres bak er rørt', (await liste('brukere/' + uid + '/bak')).length === eierFoer);
-  await a.goto(B); await a.waitForSelector('#bunnmeny button'); await logg(a);
+  await a.goto(B); await a.waitForSelector('#bunnmeny button'); await valg(a);
   ok('den som styrer appen, får ikke slettevalget', await a.locator('button:has-text("Slett kontoen")').count() === 0);
 
   console.log('— Utlogging —');
-  await logg(a); await ro(a); await a.click('button:has-text("Logg ut")');
+  await ro(a); await meny(a, 'Logg ut');
   ok('loggen er borte fra enheten', !!await vent(() => a.locator('button:has-text("Logg inn med Google")').count()) && await S(a, () => __FB.S.loggListe.length) === 0);
   ok('og bildene i mellomlageret', await S(a, () => caches.has('forgebakery-bilder')) === false);
   ok('ingen JS-feil', !jsFeil.length, jsFeil);

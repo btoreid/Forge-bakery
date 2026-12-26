@@ -3,7 +3,7 @@
    teksten faktisk står på. Kjør: http.server 8123 fra rota, så node test-kontrast.js */
 const { chromium } = require('playwright');
 const URL = process.env.FB_URL || 'http://localhost:8123/';
-const VISNINGER = ['brodet', 'deigen', 'forferment', 'autolyse', 'tid', 'prosess', 'logg', 'oppslag'].map(i => [i, 'meny'])
+const VISNINGER = ['brodet', 'deigen', 'forferment', 'autolyse', 'tid', 'prosess', 'logg', 'innst', 'oppslag'].map(i => [i, 'meny'])
   .concat(['mel', 'teknikk', 'steking', 'utstyr', 'ordliste'].map(o => ['oppslag', o]));
 
 /* Kjøres i siden. */

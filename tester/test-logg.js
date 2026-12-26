@@ -27,7 +27,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   }
   // Loggskjemaet er siste steg i PROSESS nå; Logg-skjermen er ren historikk.
   const tilSkjema = async () => { await page.click('#bunnmeny button:has-text("Prosess")'); await page.waitForTimeout(350); };
-  const tilLogg = async () => { await page.click('#bunnmeny button:has-text("Logg")'); await page.waitForTimeout(350); };
+  const tilLogg = async () => { await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Bakelogg")'); await page.waitForTimeout(350); };
   await tilSkjema();
 
   console.log('— Lagre to bak, ett med to bilder —');
@@ -184,7 +184,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   // overlever omlasting
   await page.reload();
   await page.waitForTimeout(500);
-  await page.click('#bunnmeny button:has-text("Logg")');
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Bakelogg")');
   await page.waitForTimeout(300);
   ok('endringene overlever omlasting', (await page.locator('.kort:has-text("Omdøpt bak")').count()) === 1);
   ok('bildet også', await page.locator('.logg-bilde').count() === 1);
@@ -263,7 +263,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   await page.screenshot({ path: D + 'logg-brodbilder.png' });
   await page.reload();
   await page.waitForTimeout(500);
-  await page.click('#bunnmeny button:has-text("Logg")');
+  await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Bakelogg")');
   await page.waitForTimeout(300);
   ok('brødbildene overlever omlasting', await page.locator('.kort:has-text("Bak med brødbilde") .logg-bilde.liten').count() === 2);
 

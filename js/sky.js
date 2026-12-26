@@ -4,7 +4,8 @@
    Prinsippet er «lokalt først»:
      - localStorage er sannheten mens appen brukes. Alt virker uten nett.
      - Er man innlogget, speiles endringene til Firestore, og hentes ned
-       ved innlogging og når appen hentes fram igjen.
+       ved innlogging, når appen hentes fram igjen, og innen et halvt minutt
+       når en annen enhet har lagret noe (se harNytt).
 
    Slik ligger dataene:
      brukere/{uid}               innstillingene (JSON-tekst) + `oppdatert`
@@ -92,9 +93,10 @@ function lesTilgang(uid) {
   try { const o = JSON.parse(localStorage.getItem(TILGANG_LAGER)); return o && o.uid === uid && o.ok ? { ok: true, admin: !!o.admin } : null; }
   catch (e) { return null; }
 }
-async function sjekkTilgang() {
+/* `stille` = sjekken appen gjør av seg selv: tegner bare på nytt når svaret er nytt. */
+async function sjekkTilgang(stille) {
   if (!konto) return;
-  const uid = konto.uid;
+  const uid = konto.uid, foer = JSON.stringify(tilgang);
   try {
     const d = await F.getDoc(F.doc(db, 'tilgang', epostId(konto.email)));
     if (!konto || konto.uid !== uid) return;
@@ -111,7 +113,7 @@ async function sjekkTilgang() {
        midlertidig stengt sky skal ikke låse folk ute av sine egne data. */
     if (!tilgang) sisteFeil = norsk(e);
   }
-  varsle();
+  if (!stille || JSON.stringify(tilgang) !== foer) varsle();
 }
 async function beOmTilgang() {
   if (!konto) return { feil: 'Du må være logget inn.' };
@@ -359,6 +361,19 @@ async function hentNed() {
   } catch (e) { sisteFeil = norsk(e); synkStatus = 'feil'; varsle(); return { feil: sisteFeil }; }
 }
 
+/* Har en annen enhet lagret noe siden sist? Koster én lesing: innstillingene
+   får nytt tidsstempel ved hver endring, også når det er et bak som er endret.
+   Har vi selv noe på vei opp, er det opplastingen som avgjør. */
+async function harNytt() {
+  if (!bruker() || venterState || paaGang) return false;
+  const uid = konto.uid;
+  try {
+    const d = await F.getDoc(innstRef());
+    if (!konto || konto.uid !== uid || venterState || paaGang) return false;
+    return d.exists() && d.data().oppdatert !== (kjentInnst && kjentInnst.oppdatert);
+  } catch (e) { return false; }
+}
+
 /* Slettede bak som fortsatt kan hentes tilbake. */
 function slettede() {
   const ut = [];
@@ -472,12 +487,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && venterState && tidsavbrudd) { clearTimeout(tidsavbrudd); skyv(); }
 });
 addEventListener('online', () => {
-  if (konto && !(tilgang && tilgang.ok)) sjekkTilgang();
   if (venterState) { if (tidsavbrudd) clearTimeout(tidsavbrudd); skyv(); }
 });
 
 function bruker() {
-  return konto && tilgang && tilgang.ok ? { id: konto.uid, email: konto.email, navn: konto.displayName || '', admin: tilgang.admin } : null;
+  return konto && tilgang && tilgang.ok ? { id: konto.uid, email: konto.email, navn: konto.displayName || '', bilde: konto.photoURL || null, admin: tilgang.admin } : null;
 }
 function status() {
   if (!auth) return { tilstand: 'ukonfigurert', tekst: 'Skyen er ikke tilgjengelig i denne nettleseren.' };
@@ -495,7 +509,7 @@ window.Sky = {
   loggInnGoogle, loggUt, slettKonto,
   hentTilganger, giTilgang, avslaa, fjernTilgang,
   kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
-  hentNed, lagreOpp, skyvNaa, slettede, ryddSlettede,
+  sjekkTilgang, hentNed, harNytt, lagreOpp, skyvNaa, slettede, ryddSlettede,
   lastOppBilde, lastNedBilde, slettBilder,
   varselErUte: () => VARSEL_ER_UTE, varselStottes, varselToken, sendVarsel
 };

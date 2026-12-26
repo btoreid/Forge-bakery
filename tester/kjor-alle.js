@@ -12,6 +12,7 @@ const SUITER = [
   ['test-r4', 'Runde 4: synk uten datatap, bak-på-nytt, gram inn, vanlig ovn'],
   ['test-r5', 'Runde 5: hevemål, hydrering mot melet, gjærdose, rom og kjøleskap'],
   ['test-logg', 'Loggen: fullskjermbilder, rediger, slett'],
+  ['test-konto', 'Kontobildet, menyen og innstillingene, telefon og PC'],
   ['test-pyrex', 'Pyrex i ovnen: 260 °C kun for kloke-oppsettet'],
   ['test-flytt', 'Inngangene: rota = V2, index-v1 = V1, videresending'],
   ['test-pwa', 'PWA: manifest, ikoner, service worker, offline'],

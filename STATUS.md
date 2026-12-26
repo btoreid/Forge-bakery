@@ -1,3 +1,5 @@
+> Gjelder den gamle utgaven (GitHub Pages og Supabase). Dagens app, med Google-innlogging og Firebase, er beskrevet i `FIREBASE.md` og `CHANGELOG.md`.
+
 # Status og neste steg — 01.08.2026
 
 Notat ved øktskifte. Appen er i en konsistent tilstand og live på GitHub Pages.

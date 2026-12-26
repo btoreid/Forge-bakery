@@ -122,6 +122,36 @@ input[type=range] { accent-color: var(--color-accent); }
   #telefon { height: calc(100vh - 36px); height: calc(100svh - 36px); border-radius: 40px; box-shadow: var(--shadow-lg); }
 }
 
+/* ---------- Kontobildet, menyen og innstillingene ---------- */
+.topp-rad { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.topp-rad h1 { flex: 1; min-width: 0; }
+.topp-tilbake, .kontoknapp { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--color-text); cursor: pointer; display: grid; place-items: center; position: relative; border-radius: 999px; }
+.topp-tilbake { margin-left: -12px; }
+.topp-tilbake svg { transform: rotate(90deg); }
+.kontoknapp { margin-right: -4px; align-self: flex-start; }
+.kontobilde { position: relative; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 999px; overflow: hidden; display: grid; place-items: center; background: var(--color-accent-700); color: #fff; font-weight: 800; font-size: 16px; box-shadow: 0 0 0 1px var(--color-kant); }
+.kontobilde img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kontoprikk { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 999px; background: var(--color-danger); border: 2px solid var(--color-bg); }
+#kontomeny { position: absolute; inset: 0; z-index: 60; }
+.km-panel { position: absolute; width: min(340px, calc(100% - 20px)); max-height: 80%; overflow-y: auto; box-sizing: border-box; padding: 8px; background: #fff; border: 1px solid var(--color-kant); border-radius: 16px; box-shadow: 0 12px 32px rgba(60, 40, 20, .22); animation: menyNed .18s var(--kurve); }
+.km-panel.staar { animation: none; }
+@keyframes menyNed { from { transform: translateY(-8px); opacity: 0; } }
+.km-hode { display: flex; align-items: center; gap: 12px; padding: 8px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--color-neutral-200); }
+.km-hode > div { min-width: 0; }
+.km-hode b, .km-hode div span { display: block; overflow-wrap: anywhere; line-height: 1.35; }
+.km-hode div span { font-size: .8rem; color: var(--color-neutral-700); }
+.km-rad { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 14px; padding: 6px 10px; border: none; border-radius: 12px; background: none; font: inherit; font-weight: 600; color: var(--color-text); text-align: left; cursor: pointer; }
+.km-rad .ikon { flex: 0 0 22px; display: grid; color: var(--color-accent-700); }
+.km-rad small { display: block; font-weight: 400; font-size: .78rem; color: var(--color-neutral-700); }
+.bryterrad { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 14px; padding: 8px 0; border: none; background: none; font: inherit; color: var(--color-text); text-align: left; cursor: pointer; }
+.br-tekst { flex: 1; min-width: 0; }
+.br-tekst b, .br-tekst span { display: block; }
+.br-tekst span { font-size: .8rem; line-height: 1.4; color: var(--color-neutral-700); margin-top: 2px; }
+.bryter { flex: 0 0 52px; height: 32px; border-radius: 999px; box-sizing: border-box; border: 2px solid var(--color-kant); background: var(--color-neutral-100); position: relative; transition: background .18s var(--kurve); }
+.bryter::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 999px; background: var(--color-kant); transition: transform .18s var(--kurve); }
+[aria-checked="true"] > .bryter { background: var(--color-accent-700); border-color: var(--color-accent-700); }
+[aria-checked="true"] > .bryter::after { transform: translateX(20px); background: #fff; }
+
 /* ---------- Topp ---------- */
 .topp {
   padding: 13px 20px 11px;
@@ -1107,7 +1137,10 @@ body:has(> .side) { background: #f5ead8; }
   #telefon:has(> .bunnmeny:empty) > .innhold > * { max-width: 480px; margin: 0 auto; }
   #telefon > .bunnmeny:empty { display: none; }
 
-  .topp { grid-area: topp; padding: 20px 32px 16px; }
+  .topp { grid-area: topp; padding: 16px 32px 12px; }
+  #telefon > .kontoknapp { grid-row: 2; grid-column: 1 / -1; justify-self: end; margin: 16px 24px 0 0; z-index: 40; }
+  #telefon:has(> .bunnmeny:empty) > .kontoknapp { display: none; }
+  .innhold.s-logg > div:not(.spalter), .innhold.s-tilgang > div { max-width: 860px; }
   .topp h1 { font-size: 1.6rem; }
   .innhold { grid-area: innhold; padding: 24px 32px 32px; }
   .bunnlinje { grid-area: bunn; }
@@ -1201,7 +1234,7 @@ body:has(> .side) { background: #f5ead8; }
     width: clamp(344px, 21.5rem, 30vw); overflow-y: auto; border-top: none; border-left: 1px solid var(--color-neutral-200);
     background: #fff; padding: 22px 22px 28px;
   }
-  .sidefelt h2 { font-family: var(--font-heading); font-weight: 400; font-size: 1.2rem; margin: 0 0 14px; }
+  .sidefelt h2 { position: sticky; top: -22px; z-index: 1; padding: 22px 60px 14px 0; margin: -22px 0 0; background: inherit; font-family: var(--font-heading); font-weight: 400; font-size: 1.2rem; }
   .sidefelt .ark-tittel { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin-bottom: 6px; }
   .sidefelt .nokkeltall { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
   .sidefelt .nokkeltall div { background: var(--color-neutral-100); border-radius: var(--radius-md); padding: 10px 12px; }
@@ -1213,5 +1246,6 @@ body:has(> .side) { background: #f5ead8; }
 @media (hover: hover) and (min-width: 960px) {
   .tl-steg button:hover { border-color: var(--color-accent-700); background: var(--color-accent-100); }
   .bunnmeny > button:hover:not(.paa) { background: var(--color-neutral-200); }
+  .km-rad:hover { background: var(--color-neutral-200); }
   .valgkort:hover, .brodvalg:hover { border-color: var(--color-accent-700); }
 }

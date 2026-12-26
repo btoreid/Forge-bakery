@@ -1,3 +1,5 @@
+> Gjelder den gamle utgaven (GitHub Pages og Supabase). Dagens app, med Google-innlogging og Firebase, er beskrevet i `FIREBASE.md` og `CHANGELOG.md`.
+
 # Sky-oppsett — innlogging og synk
 
 Appen er statisk (GitHub Pages) og kan ikke lagre noe selv. Innlogging og lagring

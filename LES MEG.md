@@ -1,3 +1,5 @@
+> Gjelder den gamle utgaven (GitHub Pages og Supabase). Dagens app, med Google-innlogging og Firebase, er beskrevet i `FIREBASE.md` og `CHANGELOG.md`.
+
 # Forge Bakery
 
 Dobbeltklikk **index.html** for å åpne appen. Ingen installasjon, ingenting å starte — det er ren

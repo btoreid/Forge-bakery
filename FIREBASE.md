@@ -9,12 +9,12 @@ Prosjekt `forge-bakery`, adresse https://forge-bakery.web.app. Den gamle utgaven
 - `js/vendor/firebase.js` bygges med `npm install && npm run sdk` i `verktoy/`.
 
 ## Tilgang
-En Google-konto slipper inn når `tilgang/{epost}` finnes (små bokstaver). Den som har `admin: true`, godkjenner andre i appen under Logg. Den første admin-en legges inn for hånd i Firebase-konsollen; appen kan ikke lage flere.
+En Google-konto slipper inn når `tilgang/{epost}` finnes (små bokstaver). Den som har `admin: true`, godkjenner andre i appen under «Hvem har tilgang» bak kontobildet. Den første admin-en legges inn for hånd i Firebase-konsollen; appen kan ikke lage flere.
 
 Nye trykker «Be om tilgang», og søknaden ligger i `foresporsler/{uid}`. Skriptet `verktoy/invitasjon.gs` i btoreid/gavelisten går på eierens Google-konto, sender e-post om nye søknader (lenke til `#tilgang`) og sletter avslåtte kontoer uten bak. Appen er alltid bare for inviterte, så det finnes ingen bryter her.
 
 ## Slette konto
-En bruker kan slette kontoen sin selv under Logg. Appen ber om ny Google-bekreftelse, og reglene krever at innloggingen er under ti minutter gammel. Den som er admin, kan ikke slette seg selv i appen. `personvern.html` og `vilkar.html` beskriver hva som lagres og hvor lenge; endres lagringen, må de følge med.
+En bruker kan slette kontoen sin selv under Innstillinger. Appen ber om ny Google-bekreftelse, og reglene krever at innloggingen er under ti minutter gammel. Den som er admin, kan ikke slette seg selv i appen. `personvern.html` og `vilkar.html` beskriver hva som lagres og hvor lenge; endres lagringen, må de følge med.
 
 ## Trygghet mot tap
 - Hvert bak er et eget dokument. At et bak mangler på en enhet, sletter ingenting.

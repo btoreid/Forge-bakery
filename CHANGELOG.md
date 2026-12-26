@@ -7,6 +7,20 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Kontobilde med meny, innstillinger, og åpne skjermer som oppdaterer seg
+
+**Kontobildet** (`tegnKontoknapp`, `tegnKontomeny`) står øverst til høyre på alle skjermer, og åpner
+Bakelogg, Innstillinger, Hvem har tilgang, Personvern og Logg ut. De skjermene har `konto: true` i
+`SKJERMER` og er ute av bunnmenyen. Bildet kommer fra Google (`img-src` i `firebase.json`), med
+forbokstaven under. En prikk viser at noen har bedt om tilgang. Samme mønster som i Gavelista.
+**Innstillinger** (`tegnInnstillinger`): «Hold skjermen på» (per enhet), konto og sikkerhetskopi.
+**Synk:** skyen ble bare lest ved innlogging og når appen ble hentet fram. En PC som sto synlig, fikk
+derfor aldri det som ble lagret på telefonen. Nå spør appen hvert 20. sekund om tidsstempelet er nytt
+(`Sky.harNytt`, én lesing), og henter bare da. Den venter mens noen skriver i et felt. Den som venter
+på godkjenning, slippes inn uten å laste på nytt. Tester: `test-sky.js` og `test-konto.js`.
+
+---
+
 ## 26.12.2026 — Tidslinje på PC, nye knapper og bevegelse
 
 **Tidslinja (PC, `tegnTidslinje`):** står øverst over hele bredden på alle skjermene, og menyen

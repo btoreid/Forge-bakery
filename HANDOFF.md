@@ -1,3 +1,5 @@
+> Gjelder den gamle utgaven (GitHub Pages og Supabase). Dagens app, med Google-innlogging og Firebase, er beskrevet i `FIREBASE.md` og `CHANGELOG.md`.
+
 # Oppstartsprompt — ny chat / ny økt
 
 Lim inn teksten under i en ny chat for å ta opp arbeidet med full kontekst.

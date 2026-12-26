@@ -411,9 +411,13 @@ const SKJERMER = [
   { id: 'autolyse',   navn: 'Autolyse',   steg: 4, tittel: 'Hvile før elting?' },
   { id: 'tid',        navn: 'Tid',        steg: 5, tittel: 'Når vil du ha brød?' },
   { id: 'prosess',    navn: 'Prosess',    tittel: 'Følg prosessen' },
-  { id: 'logg',       navn: 'Logg',       tittel: 'Bakeloggen' },
-  { id: 'oppslag',    navn: 'Oppslag',    tittel: 'Oppslag' }
+  { id: 'oppslag',    navn: 'Oppslag',    tittel: 'Oppslag' },
+  /* `konto`: ligger i menyen bak kontobildet, ikke i bunnmenyen. */
+  { id: 'logg',       navn: 'Bakelogg',   tittel: 'Bakeloggen', konto: true },
+  { id: 'innst',      navn: 'Innstillinger', tittel: 'Innstillinger', konto: true },
+  { id: 'tilgang',    navn: 'Hvem har tilgang', tittel: 'Hvem har tilgang', konto: true }
 ];
+const erKontoskjerm = id => SKJERMER.some(s => s.id === id && s.konto);
 const ANTALL_STEG = SKJERMER.filter(s => s.steg).length;
 /* Brødtypene som designet viser dem — «Brød» er én type der grovheten settes i
    deigen (loff = grov 0), de tre andre er kalibrerte forvalg. */
@@ -446,6 +450,11 @@ function ikonSvg(name) {
     prosess: () => { P('M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z'); },
     logg: () => { P('M12 7v13'); P('M3 17a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'); },
     oppslag: () => { C(11, 11, 7); P('m21 21-4.3-4.3'); },
+    innst: () => { P('M4 7h9'); P('M19 7h1'); C(16, 7, 2.5); P('M4 17h1'); P('M11 17h9'); C(8, 17, 2.5); },
+    tilgang: () => { C(9, 8, 3.5); P('M2.5 20a6.5 6.5 0 0 1 13 0'); P('M16 4.8a3.5 3.5 0 0 1 0 6.4'); P('M18.5 14.5a6.5 6.5 0 0 1 3 5.5'); },
+    person: () => { C(12, 8, 4); P('M4.5 20.5a7.5 7.5 0 0 1 15 0'); },
+    vern: () => { P('M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z'); },
+    ut: () => { P('M10 4H5v16h5'); P('M15 8l4 4-4 4'); P('M19 12H9'); },
     hake: () => { P('m5 12.8 4.6 4.6L19 8'); },
     pil: () => { P('m6 9 6 6 6-6'); },
     morgen: () => { P('M3 19h18'); P('M7 15a5 5 0 0 1 10 0'); P('M12 3v4'); P('m9.5 5.2 2.5-2.4 2.5 2.4'); P('m4.5 9.5 1.6 1.4'); P('m19.5 9.5-1.6 1.4'); },
@@ -747,21 +756,32 @@ function renderInner() {
   }
   const r = regn(S);
   const K = kjede(S, r, S.ferdigMs != null ? S.ferdigMs : standardFerdig());
+  if (S.skjerm === 'tilgang' && !(typeof Sky !== 'undefined' && Sky.erAdmin())) S.skjerm = 'innst';
   const sk = SKJERMER.find(s => s.id === S.skjerm) || SKJERMER[0];
 
-  const toppBarn = [h('h1', null,
-    sk.steg ? h('span', { class: 'steg-tall' }, sk.steg + ' av ' + ANTALL_STEG) : null,
-    sk.tittel)];
+  const toppBarn = [h('div', { class: 'topp-rad' },
+    sk.konto ? h('button', { class: 'topp-tilbake', 'aria-label': 'Tilbake', onClick: () => bytt(_forrige) }, ikonSvg('pil')) : null,
+    h('h1', null,
+      sk.steg ? h('span', { class: 'steg-tall' }, sk.steg + ' av ' + ANTALL_STEG) : null,
+      sk.tittel),
+    erPC.matches ? null : tegnKontoknapp())];
   /* Full lagring skal aldri feile i stillhet: banneret står til en lagring
      lykkes igjen (flagget nullstilles i lagre()). */
   if (_lagringFull) toppBarn.push(h('div', { class: 'varsel fare', style: 'margin-top:8px' },
     h('b', null, 'Lagringen er full. '),
-    'Endringer lagres ikke lenger på denne enheten. Slett noen loggbilder, eller last ned en sikkerhetskopi (Logg → Sikkerhetskopi) og rydd — så virker lagringen igjen.'));
+    'Endringer lagres ikke lenger på denne enheten. Slett noen loggbilder, eller last ned en sikkerhetskopi (kontobildet → Innstillinger → Sikkerhetskopi) og rydd — så virker lagringen igjen.'));
   // Aktiv timer bindes til topplinja, så den er synlig uansett hvilken skjerm
   // man står på — og alarmen kan skrus av herfra.
   const tt = tegnTopplinjeTimer();
   if (tt) toppBarn.push(tt);
+  const paaBildet = document.activeElement && document.activeElement.id === 'kontoknapp';
   byId('topp').replaceChildren(...toppBarn);
+  /* På PC-en står kontobildet på samme sted på alle skjermer, også der
+     deigregnskapet ligger til høyre. */
+  const pcKnapp = document.querySelector('#telefon > .kontoknapp');
+  if (pcKnapp) pcKnapp.remove();
+  if (erPC.matches) byId('telefon').appendChild(tegnKontoknapp());
+  if (paaBildet) byId('kontoknapp').focus();
   settTidslinje(erPC.matches ? tegnTidslinje(K) : null);
 
   // Bevar scroll (teknisk #1) og fokus/markør (teknisk #2) over re-render.
@@ -771,7 +791,7 @@ function renderInner() {
   const fokusN = aktiv && aktiv.dataset ? aktiv.dataset.fokus : null;
   const caret = aktiv && aktiv.selectionStart != null ? aktiv.selectionStart : null;
 
-  const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, oppslag: tegnOppslag }[S.skjerm];
+  const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, innst: tegnInnstillinger, tilgang: tegnTilgang, oppslag: tegnOppslag }[S.skjerm];
   const skjerm = tegner(r, K);
   delIKolonner(skjerm);
   if (nySkjerm) skjerm.classList.add('ny-skjerm');
@@ -813,12 +833,87 @@ function renderInner() {
   // seksjonen. Rydd bort en eventuell gammel modal fra en tidligere versjon.
   { const gml = byId('kompmodal'); if (gml) gml.remove(); }
 
-  byId('bunnmeny').replaceChildren(...SKJERMER.map(s =>
+  byId('bunnmeny').replaceChildren(...SKJERMER.filter(s => !s.konto).map(s =>
     h('button', { class: s.id === S.skjerm ? 'paa' : '', 'aria-current': s.id === S.skjerm ? 'page' : null, onClick: () => bytt(s.id) },
       h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(s.id)), s.navn)));
   [tegnInstaller(), tegnTekstvalg()].forEach(e => { if (e) byId('bunnmeny').appendChild(e); });
+  tegnKontomeny();
   merkEndringer();
 }
+
+/* ---------- Kontobildet og menyen bak det ----------
+   Likt i alle appene mine: øverst til høyre, med eget innhold først, så
+   innstillinger, tilgang, personvern og utlogging. Bildet kommer fra
+   Google-kontoen. Forbokstaven ligger under og vises når bildet mangler. */
+let _kontoAapen = false, _forrige = 'brodet';
+const _kontobilde = {};
+function kontobilde(plass) {
+  const b = (typeof Sky !== 'undefined' && Sky.bruker()) || {};
+  const forbokstav = (b.navn || b.email || '').trim().slice(0, 1).toUpperCase();
+  /* Samme img-element ved hver tegning, ellers blinker bildet. */
+  let k = _kontobilde[plass];
+  if (!k || k.url !== b.bilde) {
+    k = _kontobilde[plass] = { url: b.bilde, img: b.bilde ? h('img', { alt: '', referrerpolicy: 'no-referrer', onerror: () => { k.img.remove(); _kontobilde[plass] = null; } }) : null };
+    if (k.img) k.img.src = b.bilde;
+  }
+  return h('span', { class: 'kontobilde', 'aria-hidden': 'true' }, forbokstav || ikonSvg('person'), k.img);
+}
+const nyeSoknader = () => ((folk.data && folk.data.venter) || []).filter(p => !p.avslatt).length;
+function tegnKontoknapp() {
+  const n = nyeSoknader();
+  return h('button', { class: 'kontoknapp', id: 'kontoknapp', 'aria-label': 'Konto og innstillinger' + (n ? ', ' + antall(n, 'ny søknad', 'nye søknader') : ''),
+    'aria-haspopup': 'true', 'aria-expanded': _kontoAapen ? 'true' : 'false',
+    onClick: () => { _kontoAapen = !_kontoAapen; render(); if (_kontoAapen) byId('kontomeny').querySelector('button').focus({ preventScroll: true }); } },
+    kontobilde('topp'), n ? h('span', { class: 'kontoprikk' }) : null);
+}
+function lukkKontomeny(fokus) {
+  if (!_kontoAapen) return;
+  _kontoAapen = false; render();
+  if (fokus) { const k = byId('kontoknapp'); if (k) k.focus(); }
+}
+function tegnKontomeny() {
+  const gml = byId('kontomeny'), knapp = byId('kontoknapp');
+  if (!_kontoAapen || !knapp) { _kontoAapen = false; if (gml) gml.remove(); return; }
+  const b = (typeof Sky !== 'undefined' && Sky.bruker()) || null, n = nyeSoknader();
+  const rad = (ikon, navn, under, gjor) => h('button', { class: 'km-rad', onClick: gjor },
+    h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(ikon)), h('span', null, navn, under ? h('small', null, under) : null));
+  const til = id => () => { _kontoAapen = false; if (S.skjerm === id) render(); else bytt(id); };
+  const meny = h('div', { class: 'km-panel' + (gml ? ' staar' : ''), role: 'group', 'aria-label': 'Konto og innstillinger' },
+    b ? h('div', { class: 'km-hode' }, kontobilde('meny'), h('div', null, h('b', null, b.navn || b.email), b.navn ? h('span', null, b.email) : null)) : null,
+    rad('logg', 'Bakelogg', S.loggListe.length ? antall(S.loggListe.length, 'bak', 'bak') : null, til('logg')),
+    rad('innst', 'Innstillinger', null, til('innst')),
+    b && Sky.erAdmin() ? rad('tilgang', 'Hvem har tilgang', n ? antall(n, 'ny søknad', 'nye søknader') : null, til('tilgang')) : null,
+    rad('vern', 'Personvern', null, () => { location.href = 'personvern.html'; }),
+    b ? rad('ut', 'Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);
+  const r = knapp.getBoundingClientRect(), t = byId('telefon').getBoundingClientRect();
+  meny.style.top = (r.bottom - t.top + 6) + 'px'; meny.style.right = Math.max(10, t.right - r.right) + 'px';
+  const lag = h('div', { id: 'kontomeny', onClick: e => { if (e.target.id === 'kontomeny') lukkKontomeny(); } }, meny);
+  if (gml) gml.replaceWith(lag); else byId('telefon').appendChild(lag);
+}
+
+/* ---------- Innstillinger ---------- */
+function bryter(navn, under, paa, endre) {
+  return h('button', { class: 'bryterrad', role: 'switch', 'aria-checked': paa ? 'true' : 'false', onClick: endre },
+    h('span', { class: 'br-tekst' }, h('b', null, navn), h('span', null, under)), h('span', { class: 'bryter', 'aria-hidden': 'true' }));
+}
+function tegnInnstillinger() {
+  const wrap = h('div');
+  const baking = kort('Mens du baker', null);
+  if ('wakeLock' in navigator) {
+    baking.appendChild(bryter('Hold skjermen på', _holdSkjerm
+      ? 'Skjermen slukner ikke mens appen er framme.'
+      : 'Skjermen holdes bare på når du følger prosessen eller en timer går.', _holdSkjerm, () => settHoldSkjerm(!_holdSkjerm)));
+    if (_holdSkjerm && _wakeFeil) baking.appendChild(h('div', { class: 'varsel', role: 'status' }, 'Enheten tillot det ikke akkurat nå. Strømsparing kan være årsaken.'));
+    baking.appendChild(h('div', { class: 'hjelpetekst' }, 'Gjelder denne enheten.'));
+  } else baking.appendChild(h('div', { class: 'hjelpetekst' }, 'Denne nettleseren kan ikke holde skjermen på. Endre det i innstillingene på enheten.'));
+  wrap.appendChild(baking);
+  const konto = tegnKonto();
+  if (konto) wrap.appendChild(konto);
+  nySpalte(wrap);
+  wrap.appendChild(tegnBackup());
+  return wrap;
+}
+function tegnTilgang() { return h('div', null, h('div', { class: 'kort' }, tegnFolk())); }
 
 /* ---------- Tilbakeknappen ----------
    På Android lukket den appen, fordi appen aldri la noe i historikken: den er
@@ -832,7 +927,9 @@ function bytt(id) {
   // Trykk på fanen man allerede står på skal ikke legge noe i historikken —
   // ellers må man trykke tilbake like mange ganger som man har bomtrykket.
   if (id === S.skjerm) return;
-  _nullstillScroll = true;
+  _nullstillScroll = true; _kontoAapen = false;
+  if (!erKontoskjerm(S.skjerm)) _forrige = S.skjerm;
+  if (id === 'tilgang') hentFolk();
   if (id === 'prosess') S.aktivSteg = 0;
   S.skjerm = id; lagre(); render();
   if (!_hopperTilbake) {
@@ -842,6 +939,7 @@ function bytt(id) {
 window.addEventListener('popstate', e => {
   // Innerste lag først: overlegg lukkes før man forlater skjermen.
   if (_graf) { fjernGraf(); return; }
+  if (_kontoAapen) { lukkKontomeny(true); nyHistorikk(); return; }
   if (S.bildeVis) { S.bildeVis = null; oppdater(); nyHistorikk(); return; }
   if (S.lgRegnskap) { S.lgRegnskap = null; oppdater(); nyHistorikk(); return; }
   if (S.nyStartBekreft) { S.nyStartBekreft = false; oppdater(); nyHistorikk(); return; }
@@ -919,7 +1017,7 @@ function tegnBunnlinje(r, K) {
      og bygget opp igjen ved hver render, og fade-inn-animasjonen spilte av på
      nytt hver gang — et blink for hvert trykk mens regnskapet stod åpent. */
   if (!S.regnskapAapen) fjernBakteppe();
-  if (['logg', 'oppslag'].includes(S.skjerm)) { bl.replaceChildren(); bl.className = 'bunnlinje'; S.regnskapAapen = false; fjernBakteppe(); return; }
+  if (S.skjerm === 'oppslag' || erKontoskjerm(S.skjerm)) { bl.replaceChildren(); bl.className = 'bunnlinje'; S.regnskapAapen = false; fjernBakteppe(); return; }
   if (harSidefelt.matches) {
     // Fast felt til høyre: ingen stripe, ingen åpning og lukking.
     S.regnskapAapen = false; fjernBakteppe();
@@ -4050,18 +4148,17 @@ function tegnLogg(r) {
     wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Tidligere bakeøkter'));
     // Nyeste først, men med den EKTE indeksen i behold — reverse() på en kopi
     // ville gitt feil rad ved rediger/slett.
-    for (let i = S.loggListe.length - 1; i >= 0; i--) wrap.appendChild(loggPost(S.loggListe[i], i));
+    for (let i = S.loggListe.length - 1; i >= 0; i--) {
+      if (i === Math.floor(S.loggListe.length / 2) - 1) nySpalte(wrap);
+      wrap.appendChild(loggPost(S.loggListe[i], i));
+    }
   }
-  nySpalte(wrap);
   // NB: tegnUtenKonto() returnerer null når man er utlogget eller bøtta er tom,
   // og appendChild(null) kaster. h() tåler null-barn; appendChild gjør det ikke.
   const slettet = tegnSlettede();
   if (slettet) wrap.appendChild(slettet);
   const utenKonto = tegnUtenKonto();
   if (utenKonto) wrap.appendChild(utenKonto);
-  const konto = tegnKonto();
-  if (konto) wrap.appendChild(konto);
-  wrap.appendChild(tegnBackup());
   return wrap;
 }
 /* ---------- Per brød: stekemetode og kommentar ----------
@@ -4729,7 +4826,7 @@ function skalerBilde(fil, ferdig) {
       let data = lagJpeg(1280, 0.8);
       if (brukt + data.length > 3000000) data = lagJpeg(640, 0.7);
       if (brukt + data.length > 4200000) {
-        alert('Det er ikke plass til flere bilder før de som venter, er lastet opp. Koble til nett og trykk «Synk nå» under Logg.');
+        alert('Det er ikke plass til flere bilder før de som venter, er lastet opp. Koble til nett og trykk «Synk nå» under Innstillinger.');
         return;
       }
       ferdig(data);
@@ -5120,7 +5217,7 @@ function oppslagOrdliste() {
 /* Skjemaene er lokale i modulen (ikke i S), så passordet til den gamle kontoen
    aldri havner i localStorage eller i en sikkerhetskopi. */
 const skyForm = { feil: null, jobber: false, utFeil: null, synker: false };
-const folk = { aapen: false, data: null, epost: '', feil: null, jobber: false };
+const folk = { data: null, epost: '', feil: null, jobber: false };
 let _harHentetNed = false;
 
 function googleMerke() {
@@ -5170,17 +5267,15 @@ function tegnKonto() {
       h('div', { style: 'font-weight:700;font-size:.9rem;overflow:hidden;text-overflow:ellipsis' }, st.epost || ''),
       h('div', { style: 'font-size:.78rem;color:var(--color-neutral-700)', role: 'status' }, st.tekst))));
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
-    'Bakeloggen, bildene og valgene dine følger deg til alle enhetene dine. Uten nett virker appen som før, og endringene sendes når du er tilkoblet igjen.'));
+    'Bakeloggen, bildene og valgene dine følger deg til alle enhetene dine. En åpen app henter det nye av seg selv innen et halvt minutt. Uten nett virker appen som før, og endringene sendes når du er tilkoblet igjen.'));
   boks.appendChild(h('div', { class: 'knapperad' },
-    h('button', { class: 'btn', disabled: skyForm.synker ? '' : null, onClick: synkNaa }, skyForm.synker ? venter('Synker …') : 'Synk nå'),
-    h('button', { class: 'btn', onClick: loggUtTrygt }, 'Logg ut')));
+    h('button', { class: 'btn', disabled: skyForm.synker ? '' : null, onClick: synkNaa }, skyForm.synker ? venter('Synker …') : 'Synk nå')));
   if (skyForm.utFeil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' },
     h('b', null, 'Du er fortsatt innlogget. '),
     'Loggen kom ikke opp i skyen, så ingenting er fjernet. ' + skyForm.utFeil));
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
     'Når du logger ut, forsvinner bakeloggen fra skjermen på denne enheten. Den hentes ned igjen når du logger inn.'));
-  if (Sky.erAdmin()) boks.appendChild(tegnFolk());
-  else boks.appendChild(tegnSlettKonto());
+  if (!Sky.erAdmin()) boks.appendChild(tegnSlettKonto());
   boks.appendChild(vilkaarslenker());
   return boks;
 }
@@ -5335,9 +5430,8 @@ async function hentFolk() { folk.data = await Sky.hentTilganger(); folk.feil = f
 /* E-posten om en ny søknad lenker til #tilgang. Lista åpnes når det er klart at det er den som styrer appen som er innlogget. */
 async function visTilgang() {
   if (location.hash !== '#tilgang' || !Sky.erAdmin()) return;
-  try { history.replaceState({ skjerm: 'logg' }, '', location.pathname + location.search); } catch (e) {}
-  folk.aapen = true;
-  bytt('logg');
+  try { history.replaceState({ skjerm: 'tilgang' }, '', location.pathname + location.search); } catch (e) {}
+  bytt('tilgang');
   await hentFolk();
   const rad = document.querySelector('.folk');
   if (rad) rad.scrollIntoView({ block: 'center' });
@@ -5350,8 +5444,7 @@ async function folkGjor(jobb) {
   await hentFolk(); return true;
 }
 function tegnFolk() {
-  const w = h('div', null, utfelling('Hvem har tilgang', folk.aapen, () => { folk.aapen = !folk.aapen; folk.fjern = null; render(); if (folk.aapen) hentFolk(); }));
-  if (!folk.aapen) return w;
+  const w = h('div');
   const d = folk.data;
   if (!d) { w.appendChild(h('div', { class: 'hjelpetekst' }, venter('Henter …'))); return w; }
   const laas = folk.jobber ? '' : null;
@@ -5660,7 +5753,7 @@ async function loggUtTrygt() {
   if (alle.length || (S.loggSlettet || []).length) {
     await Sky.skyvNaa(tilSky(S));
     const st = Sky.status();
-    if (st.tilstand === 'feil') { skyForm.utFeil = st.tekst || ''; render(); return; }
+    if (st.tilstand === 'feil') { skyForm.utFeil = st.tekst || ''; if (S.skjerm === 'innst') render(); else bytt('innst'); return; }
   }
   // 2 · Legg kontoens logg i arkivet. Den slettes ikke — den flyttes, så en
   //     innlogging uten nett fortsatt viser historikken.
@@ -5822,6 +5915,7 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); _graf.flytt(e.key === 'ArrowLeft' ? -1 : 1); }
     return;
   }
+  if (_kontoAapen) { if (e.key === 'Escape') lukkKontomeny(true); return; }
   if (!S.bildeVis) {
     // Det historiske regnskapsarket fra loggen lukker også på Esc — men bare
     // når bildevisningen ikke ligger over: innerste lag først.
@@ -5941,20 +6035,35 @@ function timerId() { return 't' + Date.now().toString(36) + Math.floor(Math.rand
    (av-knappen), slippes den likevel; da kan varselet utebli, og det sier appen
    ærlig fra om i timer-panelet. */
 let _wakeLock = null;
+/* Valget gjelder enheten, ikke kontoen: telefonen på benken, ikke PC-en på kontoret. */
+const HOLDNOKKEL = 'forgebakery.v2.holdskjerm';
+let _holdSkjerm = false, _wakeFeil = false, _wakeVenter = false;
+try { _holdSkjerm = localStorage.getItem(HOLDNOKKEL) === '1'; } catch (e) {}
+async function settHoldSkjerm(paa) {
+  _holdSkjerm = paa; _wakeFeil = false;
+  try { localStorage.setItem(HOLDNOKKEL, paa ? '1' : '0'); } catch (e) {}
+  render();
+}
 async function oppdaterWakeLock() {
   if (!('wakeLock' in navigator)) return;
   /* Prosess-skjermen leses med deig på fingrene. Er baket i gang, skal den ikke
      slukne mellom to steg, enten en timer går eller ikke. */
   const iGang = S.skjerm === 'prosess' && (S.handlelisteOk || Object.keys(S.stegKvitt || {}).length > 0);
-  const paa = (S.timere || []).length > 0 || iGang;
+  const paa = _holdSkjerm || (S.timere || []).length > 0 || iGang;
+  if (_wakeVenter) return;
+  _wakeVenter = true;
+  const feilFoer = _wakeFeil;
   try {
     if (paa && !_wakeLock && document.visibilityState === 'visible') {
       _wakeLock = await navigator.wakeLock.request('screen');
+      _wakeFeil = false;
       _wakeLock.addEventListener('release', () => { _wakeLock = null; });
     } else if (!paa && _wakeLock) {
       await _wakeLock.release(); _wakeLock = null;
     }
-  } catch (e) { _wakeLock = null; }
+  } catch (e) { _wakeLock = null; _wakeFeil = true; }
+  _wakeVenter = false;
+  if (feilFoer !== _wakeFeil && S.skjerm === 'innst') render();
 }
 
 /* ---------- Varsel på låst telefon ----------
@@ -6164,7 +6273,12 @@ function initTimere() {
 
 /* ---------- Start ---------- */
 if (typeof Sky !== 'undefined' && Sky.klar()) {
-  Sky.paaEndring(() => { render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang(); });
+  let folkFor = null;               // prikken på kontobildet: søknadene hentes én gang per innlogging, og når appen hentes fram
+  Sky.paaEndring(() => {
+    render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang();
+    const styrer = Sky.erAdmin() ? Sky.bruker().id : null;
+    if (styrer !== folkFor) { folkFor = styrer; folk.data = null; if (styrer) hentFolk(); }
+  });
   addEventListener('hashchange', visTilgang);
   Sky.paaForeldet(() => { _harHentetNed = false; synkVedInnlogging(); });
   /* Hentes appen fram igjen, sjekkes skyen på nytt.
@@ -6172,11 +6286,30 @@ if (typeof Sky !== 'undefined' && Sky.klar()) {
      ville aldri se at et bak var slettet på en annen — den ville tvert imot
      dytte sin egen (uten gravsteinen) opp igjen ved neste endring, og
      gjenopplive posten. */
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !Sky.bruker()) return;
+  const hentFram = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!Sky.bruker()) { Sky.sjekkTilgang(true); return; }
     _harHentetNed = false;
     synkVedInnlogging();
-  });
+    if (Sky.erAdmin() && !folk.jobber && !skriver()) hentFolk();
+  };
+  document.addEventListener('visibilitychange', hentFram);
+  addEventListener('online', hentFram);
+  /* Appen kan stå synlig på PC-en mens det loggføres på telefonen. Da skjer
+     ingen av hendelsene over, så her spørres skyen med jevne mellomrom. Skriver
+     noen i et felt, venter det til feltet er forlatt. */
+  const skriver = () => { const e = document.activeElement; return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
+  let sjekker = false;
+  const sjekkSkyen = async () => {
+    if (sjekker || document.visibilityState !== 'visible' || navigator.onLine === false || skriver()) return;
+    sjekker = true;
+    try {
+      if (!Sky.bruker()) { if (Sky.status().tilstand === 'venter') await Sky.sjekkTilgang(true); }
+      else if (await Sky.harNytt() && !skriver()) { _harHentetNed = false; await synkVedInnlogging(); }
+    } finally { sjekker = false; }
+  };
+  setInterval(sjekkSkyen, 20000);
+  addEventListener('focus', sjekkSkyen);
 }
 render();
 lesDelelenke();
