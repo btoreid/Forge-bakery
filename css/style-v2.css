@@ -1139,7 +1139,7 @@ body:has(> .side) { background: #f5ead8; }
   .prosesslinje li { flex: 1 0 5.6rem; min-width: 0; position: relative; }
   .prosesslinje li + li::before { content: ''; position: absolute; top: 19px; right: 50%; width: 100%; height: 2px; background: var(--color-neutral-300); }
   .prosesslinje li.gjort + li::before { background: var(--color-accent-2-500); }
-  .prosesslinje button { position: relative; width: 100%; min-height: 44px; padding: 6px 4px; border: none; border-radius: 12px; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+  .prosesslinje button { position: relative; z-index: 1; width: 100%; min-height: 44px; padding: 6px 4px; border: none; border-radius: 12px; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
   .pl-nr { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--color-neutral-200); }
   .gjort .pl-nr { background: var(--color-accent-2-500); color: #fff; }
   .paa .pl-nr { background: var(--color-accent-700); color: #fff; }
