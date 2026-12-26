@@ -38,7 +38,7 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb1';
+const VERSJON = 'forgebakery-fb2';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 
@@ -158,7 +158,10 @@ self.addEventListener('fetch', e => {
 
   if (url.pathname.startsWith('/__/')) return;             // Firebase sine egne sider
 
-  if (req.mode === 'navigate') { e.respondWith(navigasjon(req)); return; }
+  // Bare selve appen: personvern og vilkår er vanlige sider, og skal ikke
+  // havne i cachen som appens startside.
+  const start = new URL(self.registration.scope).pathname;
+  if (req.mode === 'navigate' && (url.pathname === start || url.pathname === start + 'index.html')) { e.respondWith(navigasjon(req)); return; }
 
   // Versjonert URL: innholdsadressert, altså aldri foreldet. Cache først —
   // det er dette som gjør oppstarten rask når ingenting er endret.

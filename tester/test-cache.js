@@ -29,7 +29,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
     ok('leser opprinnelig data', /Ooni/.test(foer), foer);
 
     console.log('— Ny versjon pushes (fila endres på serveren) —');
-    fs.writeFileSync(FIL, original.replace("navn:'Ooni Halo Pro (spiral hjemme)'", "navn:'ENDRET AV TESTEN'"));
+    fs.writeFileSync(FIL, original.replace("navn:'Ooni Halo Pro'", "navn:'ENDRET AV TESTEN'"));
     // Ingen cache-tømming, ingen hard reload — bare en helt vanlig refresh.
     await page.reload();
     await page.waitForTimeout(1200);

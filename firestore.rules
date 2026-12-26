@@ -9,6 +9,8 @@ service cloud.firestore {
     function minEpost() { return request.auth.token.email.lower(); }
     function godkjent() { return google() && exists(/databases/$(db)/documents/tilgang/$(minEpost())); }
     function admin() { return godkjent() && get(/databases/$(db)/documents/tilgang/$(minEpost())).data.admin == true; }
+    // Å slette sin egen konto krever en innlogging fra de siste ti minuttene. Admin-er slettes for hånd.
+    function slettesNaa() { return godkjent() && !admin() && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600; }
     function tekst(v, n) { return v is string && v.size() <= n; }
 
     match /tilgang/{epost} {
@@ -19,7 +21,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['admin', 'navn', 'lagt'])
         && request.resource.data.admin == false && tekst(request.resource.data.navn, 100) && request.resource.data.lagt is int
         && (resource == null || resource.data.admin == false);
-      allow delete: if admin() && epost != minEpost() && resource.data.admin == false;
+      allow delete: if (admin() && epost != minEpost() && resource.data.admin == false) || (epost == minEpost() && slettesNaa());
     }
     match /foresporsler/{uid} {
       allow create: if google() && request.auth.uid == uid && !godkjent()
@@ -37,12 +39,14 @@ service cloud.firestore {
     match /brukere/{uid} {
       function min() { return godkjent() && request.auth.uid == uid; }
       allow get: if min();
-      // Ingen sletting fra appen: innstillinger og bak kan bare endres.
+      // Innstillinger og bak kan bare endres, og bare slettes sammen med kontoen.
+      allow delete: if min() && slettesNaa();
       allow create, update: if min() && request.resource.data.keys().hasOnly(['json', 'oppdatert'])
         && tekst(request.resource.data.json, 500000) && request.resource.data.oppdatert is int;
 
       match /bak/{id} {
         allow read: if min();
+        allow delete: if min() && slettesNaa();
         allow create, update: if min() && id.size() <= 200
           && request.resource.data.keys().hasOnly(['json', 'endret', 'slettet'])
           && tekst(request.resource.data.json, 300000) && request.resource.data.endret is int

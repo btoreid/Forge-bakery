@@ -44,7 +44,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('ukjent konto slipper ikke inn', await g.locator('#bunnmeny button').count() === 0);
   ok('forespørselen er registrert', !!await vent(async () => (await liste('foresporsler')).length === 1));
   await inn(a, 'eier', 'Eier@test.no', 'Eier');
-  ok('godkjent konto kommer inn', !!await vent(() => a.locator('#bunnmeny button').count().then(n => n === 8)));
+  ok('godkjent konto kommer inn, og blir spurt om kjøkkenet', !!await vent(() => a.locator('h1:has-text("Kjøkkenet ditt")').count()));
+  for (const v of ['3', 'For hånd', 'Bakestein', 'Avlang kurv']) await a.click('.oppsett-valg button:text-is("' + v + '")');
+  await a.click('button:has-text("Lag oppskriften min")');
+  ok('svarene styrer oppskriften', await S(a, () => { const s = __FB.S; return s.antall === 3 && s.maskin === 'hand' && s.utstyr === 'apen' && s.form === 'avlang' && s.standardBrod.antall === 3; }));
+  ok('og appen er åpen', await a.locator('#bunnmeny button').count() === 8);
   const uid = await S(a, () => Sky.bruker().id);
 
   console.log('— Bak, bilder og synk mellom to enheter —');
@@ -60,7 +64,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await a.click('button:has-text("Ferdig")');
 
   const b = await enhet();
-  await inn(b, 'eier', 'eier@test.no', 'Eier'); await b.waitForSelector('#bunnmeny button'); await logg(b);
+  await inn(b, 'eier', 'eier@test.no', 'Eier'); await b.waitForSelector('#bunnmeny button'); ok('enhet to spør ikke om kjøkkenet igjen', await S(b, () => __FB.S.antall) === 3); await logg(b);
   ok('enhet to får baket', !!await vent(() => b.locator('.kort:has-text("Første")').count()));
   ok('og bildet', !!await vent(() => S(b, () => { const i = document.querySelector('.logg-bilde img'); return i && i.src.startsWith('data:image/jpeg'); })));
   /* Begge loggfører hvert sitt uten å ha sett den andres. */
@@ -133,6 +137,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await a.click('button:has-text("Slipp inn")');
   await vent(async () => (await liste('tilgang')).length === 2);
   await g.click('button:has-text("Prøv igjen")');
+  await vent(() => g.locator('button:has-text("Hopp over")').count());
+  ok('nye brukere får ikke se importen fra den gamle appen', await g.locator('text=den gamle appen').count() === 0);
+  await g.click('button:has-text("Hopp over")');
   ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny button').count().then(n => n === 8)));
   ok('med egen, tom logg', await S(g, () => __FB.S.loggListe.length) === 0);
   ok('gjesten styrer ikke tilgangen', await S(g, () => Sky.erAdmin()) === false);
@@ -155,7 +162,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   }
   const gBilder = new Set(); JSON.stringify(gammel.loggListe, (k, v) => { if (v && v.sti) gBilder.add(v.sti); return v; });
   const n = await enhet(); const skrevet = [];
-  await fetch(FS + 'tilgang?documentId=ny@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: false }, navn: { stringValue: '' }, lagt: { integerValue: '1' } } }) });
+  await fetch(FS + 'tilgang?documentId=ny@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: true }, navn: { stringValue: '' }, lagt: { integerValue: '1' } } }) });
   await n.route('https://*.supabase.co/**', r => {
     const u = new URL(r.request().url()), m = r.request().method(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: h });
@@ -165,8 +172,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
     if (u.pathname.includes('/storage/')) return r.fulfill({ body: bildeFil(decodeURIComponent(u.pathname.split('/bakebilder/')[1])), contentType: 'image/jpeg', headers: h });
     return r.fulfill({ status: 204, headers: h });
   });
-  await inn(n, 'ny', 'ny@test.no'); await n.waitForSelector('#bunnmeny button'); await ro(n); await logg(n);
-  await vent(() => dok('brukere/' + 'x').then(() => true));
+  await inn(n, 'ny', 'ny@test.no');
   await n.click('button:has-text("Hent fra den gamle appen")');
   await n.fill('input[aria-label="E-post i den gamle appen"]', 'x@y.no');
   await n.fill('input[aria-label="Passord i den gamle appen"]', 'feil'); await n.click('button:has-text("Hent alt")');
@@ -210,6 +216,39 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('ødelagt lenke gir beskjed', !!await vent(() => d.locator('text=Lenka er ufullstendig').count()));
   const ren = await S(d, () => __FB.rensOppskrift({ brotype: 'grovbrod', antall: 2, vekt: 1e9, hyd: 70, loggListe: [1], stekeProfil: '<img src=x>', heveplan: [{ navn: 'x', timer: 'a', miljo: 1 }] }));
   ok('ugyldige verdier slipper ikke inn', ren === null);
+
+  console.log('— Slette kontoen —');
+  const k = await enhet();
+  await fetch(FS + 'tilgang?documentId=kunde@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: false }, navn: { stringValue: '' }, lagt: { integerValue: '1' } } }) });
+  await inn(k, 'kunde', 'kunde@test.no', 'Kunde'); await k.click('button:has-text("Hopp over")');
+  const kUid = await S(k, () => Sky.bruker().id);
+  await legg(k, 'b1000000000007', 'Kundens bak'); await legg(k, 'b1000000000008', 'Kundens andre');
+  await logg(k); await k.locator('button:has-text("Rediger")').first().click();
+  await k.setInputFiles('input[aria-label="Velg bilde"]', { name: 'x.png', mimeType: 'image/png', buffer: PNG });
+  const kSti = await vent(() => S(k, () => (__FB.S.loggListe.map(x => x.bilder[0]).find(Boolean) || {}).sti));
+  await vent(async () => (await liste('brukere/' + kUid + '/bak')).length === 2); await ro(k);
+  const kBilde = () => fetch('http://127.0.0.1:9199/v0/b/' + PRO + '.appspot.com/o/' + encodeURIComponent('brukere/' + kSti), { headers: EIER }).then(r => r.status);
+  ok('kunden har bak og bilde i skyen', (await liste('brukere/' + kUid + '/bak')).length === 2 && await kBilde() === 200);
+  /* En økt fra i går skal ikke kunne slette noe, heller ikke utenom appen. */
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), tK = JSON.parse(Buffer.from((await token(k)).split('.')[1], 'base64url'));
+  const medTid = min => b64({ alg: 'none', typ: 'JWT' }) + '.' + b64({ ...tK, auth_time: Math.floor(Date.now() / 1000) - min * 60 }) + '.';
+  ok('gammel innlogging sletter ikke', await kall(medTid(30), 'DELETE', 'brukere/' + kUid + '/bak/b1000000000007') === 403);
+  ok('fersk innlogging sletter ikke hos andre', await kall(medTid(1), 'DELETE', 'brukere/' + uid + '/bak/b1000000000002') === 403);
+  ok('og ikke andres tilgang', await kall(medTid(1), 'DELETE', 'tilgang/eier@test.no') === 403);
+  const eierFoer = (await liste('brukere/' + uid + '/bak')).length;
+  await k.click('button:has-text("Slett kontoen")');
+  await S(k, () => { Sky._testBekreft = async () => { throw { code: 'auth/popup-closed-by-user' }; }; });
+  await k.click('button:has-text("Slett alt")'); await k.waitForTimeout(500);
+  ok('avbrutt bekreftelse sletter ingenting', (await liste('brukere/' + kUid + '/bak')).length === 2 && await k.locator('button:has-text("Slett alt")').count() === 1);
+  await S(k, () => { Sky._testBekreft = () => Sky._testInnlogging('kunde', 'kunde@test.no', 'Kunde'); });
+  await k.click('button:has-text("Slett alt")');
+  ok('kunden får bekreftet slettingen', !!await vent(() => k.locator('text=Kontoen og alt innholdet er slettet').count()), await k.locator('body').innerText().then(t => t.slice(-400)));
+  ok('bakene, innstillingene og tilgangen er borte', !(await liste('brukere/' + kUid + '/bak')).length && !await dok('brukere/' + kUid) && !await dok('tilgang/kunde@test.no'));
+  ok('bildet er borte', await kBilde() === 404);
+  ok('ingenting ligger igjen på enheten', await S(k, () => !JSON.stringify(localStorage).includes('Kundens') && !__FB.S.loggListe.length));
+  ok('ingen andres bak er rørt', (await liste('brukere/' + uid + '/bak')).length === eierFoer);
+  await a.goto(B); await a.waitForSelector('#bunnmeny button'); await logg(a);
+  ok('den som styrer appen, får ikke slettevalget', await a.locator('button:has-text("Slett kontoen")').count() === 0);
 
   console.log('— Utlogging —');
   await logg(a); await ro(a); await a.click('button:has-text("Logg ut")');

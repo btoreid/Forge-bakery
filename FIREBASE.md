@@ -12,6 +12,9 @@ Prosjekt `forge-bakery`, adresse https://forge-bakery.web.app. Den gamle utgaven
 ## Tilgang
 En Google-konto slipper inn når `tilgang/{epost}` finnes (små bokstaver). Den som har `admin: true`, godkjenner andre i appen under Logg. Den første admin-en legges inn for hånd i Firebase-konsollen; appen kan ikke lage flere.
 
+## Slette konto
+En bruker kan slette kontoen sin selv under Logg. Appen ber om ny Google-bekreftelse, og reglene krever at innloggingen er under ti minutter gammel. Den som er admin, kan ikke slette seg selv i appen. `personvern.html` og `vilkar.html` beskriver hva som lagres og hvor lenge; endres lagringen, må de følge med.
+
 ## Trygghet mot tap
 - Hvert bak er et eget dokument. At et bak mangler på en enhet, sletter ingenting.
 - Slettede bak kan hentes tilbake i 30 dager. Reglene stopper tømming før det.

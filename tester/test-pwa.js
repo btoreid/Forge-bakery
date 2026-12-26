@@ -63,6 +63,8 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   ok('appskallet er cachet', cachet.antall >= 10, cachet.navn + ': ' + cachet.antall + ' filer');
 
   console.log('— Offline —');
+  const side = await ctx.newPage(); await side.goto(page.url().split('#')[0].replace(/[^/]*$/, '') + 'personvern.html');
+  ok('personvernsiden åpnes', await side.locator('h1:has-text("Personvern")').count() === 1); await side.close();
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForTimeout(800);

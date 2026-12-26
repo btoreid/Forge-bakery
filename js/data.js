@@ -1360,7 +1360,7 @@ const UTSTYR = [
   { id:'stal15', navn:'Deig rett på stålet + glass som klokke', effusivitet:13625, kontakt:232, forvarm:'90–120 min',
     damp:'glasset som klokke fanger dampen', best:'Mest bunnvarme av oppsettene i lista — deigen ligger RETT på stålet, Pyrexen snus over som klokke',
     om:'Deigen på det forvarmede stålet gir full stålkontakt mot bunnen (toppklasse — identisk med støpejern, 15 mm lagrer 55 700 J/m²K), og Pyrexen snudd opp-ned over emnet fanger brødets egen damp. Du får altså både maksimal bunnvarme OG damp. Stålet må forvarmes lenge: de fleste gir det 30–45 min, og da ligger det fortsatt 40–60 °C for lavt. Regn 90 min, gjerne 2 timer. Legg glasset over først etter at emnet er satt inn og snittet.' },
-  { id:'glass', navn:'Pyrex Slow Cook 4,4 L med lokk (din)', effusivitet:1453, kontakt:147, forvarm:'sammen med stålet, maks 230 °C',
+  { id:'glass', navn:'Glassgryte med lokk (Pyrex Slow Cook 4,4 L)', effusivitet:1453, kontakt:147, forvarm:'sammen med stålet, maks 230 °C',
     damp:'utmerket — lukket kammer', best:'Damp og fuktighetskontroll, ikke bunnvarme',
     om:'Produsentspesifikasjon: tåler −40 til +300 °C, og termisk sjokk opptil 220 °C differanse. Det er borosilikat-tall — herdet kalknatronglass ligger på 60–80 °C — så den tåler langt mer enn typisk glassbakeutstyr. Som dampkammer er den fullverdig: en lukket gryte trenger bare ~2 g damp, og brødet inneholder selv 350–400 g vann. Som helle er den svak: effusivitet 1 453 mot støpejernets 13 123. Glasset måtte holdt 397 °C for å matche støpejern på 250. Løsningen er å la stålet levere bunnvarmen og glasset dampen. Innvendig 21,5 cm bred og 13,5 cm høy med lokket på — komfortabelt til 700–800 g emner, trangt over 900 g.' },
   // kontakt:213, ikke 232: kontakttallene er regnet ved 250 °C helle (se
@@ -1421,7 +1421,14 @@ const MASKIN_INFO = {
      Bjørn: «det skal ikke oppgis noe der før jeg har kalibrert den — stå heller
      mangler kalibrering». Tallet trengs likevel for å kunne regne i det hele
      tatt, men appen presenterer det ikke som maskinens verdi. */
-  spiralHjemme: { navn:'Ooni Halo Pro (spiral hjemme)', friksjon:1.0, anslag:true,
+  spiral: { anslag:true, navn:'Spiralmikser (hjemme)', friksjon:0.4,
+    hva:'Spiralmikser i husholdningsstørrelse. Spiralen står i ro mens bollen roterer, så deigen bearbeides jevnere og mer skånsomt enn i en planetmaskin.',
+    tid:'~8–12 min mot målsonen på middels fart.',
+    fart:'Lav fart til deigen er samlet (~3 min), så middels fart til utvikling. Ta vindusprøven før du øker farten, og la deigtempen styre når du stopper.',
+    faser:[ { fart:'Lav', andel:0.38, min:3, hva:'til deigen er samlet' },
+            { fart:'Middels', andel:0.62, min:3, hva:'til utvikling — ta vindusprøven før du eventuelt øker' } ],
+    note:'0,40 °C/min er et klasseanslag for små spiralmiksere, ikke en måling av din. Mål den under «Egen (kalibrer)»: deigtemp rett før og rett etter elting, delt på minuttene.' },
+  spiralHjemme: { navn:'Ooni Halo Pro', friksjon:1.0, anslag:true,
     hva:'Spiralmikser i husholdningsstørrelse, som Ooni Halo Pro. Spiralen står i ro mens bollen roterer, så deigen bearbeides jevnere og mer skånsomt enn i en planetmaskin.',
     tid:'~4–6 min mot improved mix — kraftig maskin som varmer fort.',
     fart:'Lav fart til deigen er samlet (~3 min), så middels fart til utvikling. Spiralen bygger nettverk fort — ta vindusprøven før du øker farten, og la deigtempen styre når du stopper.',
@@ -1432,7 +1439,7 @@ const MASKIN_INFO = {
        står til han har kalibrert. Klasseanslaget var 0,40, publiserte spiraltall
        0,42–0,63 (bakerimaskiner) — se PARAMETERREVISJON.md. Fortsatt anslag:true,
        for en måling finnes ikke. */
-    note:'Appens standardvalg. 1,0 °C/min er eierens eget anslag for Halo Pro (kraftig maskin) — ikke en måling; klasseanslaget for husholdningsspiral er 0,40, og publiserte bakerispiraltall 0,42–0,63. Med 1,0 °C/min nås målsonen 3–5 Wh/kg på ~4–6 minutter. Mål det presist under «Egen (kalibrer)»: deigtemp rett før og rett etter elting, delt på minuttene.' },
+    note:'1,0 °C/min er et anslag for Halo Pro, som er en kraftig maskin — ikke en måling; klasseanslaget for husholdningsspiral er 0,40, og publiserte bakerispiraltall 0,42–0,63. Med 1,0 °C/min nås målsonen 3–5 Wh/kg på ~4–6 minutter. Mål det presist under «Egen (kalibrer)»: deigtemp rett før og rett etter elting, delt på minuttene.' },
   spiralProff: { anslag:true, navn:'Spiral proff', friksjon:1.0,
     hva:'Profesjonell spiralmikser som på et bakeri. Kraftig og effektiv — bygger glutennettverk fort.',
     tid:'~4–6 min er nok. Varmer raskest av alle maskinene.',

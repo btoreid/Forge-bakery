@@ -143,6 +143,39 @@ async function fjernTilgang(epost) {
   try { await F.deleteDoc(F.doc(db, 'tilgang', epostId(epost))); return {}; } catch (e) { return { feil: norsk(e) }; }
 }
 
+/* ---------- Slette kontoen ----------
+   Reglene krever en fersk innlogging (10 minutter), så verken et feiltrykk
+   eller en gammel økt på en glemt enhet kan slette noe. Tilgangen fjernes nest
+   sist: stopper det underveis, kan man prøve igjen. */
+async function slettKonto(si) {
+  const u = auth && auth.currentUser;
+  if (!bruker() || !u) return { feil: 'Du må være logget inn.' };
+  if (erAdmin()) return { feil: 'Den som styrer appen, kan ikke slette kontoen sin herfra.' };
+  try {
+    if (window.Sky._testBekreft) await window.Sky._testBekreft();
+    else {
+      const p = new F.GoogleAuthProvider();
+      p.setCustomParameters({ login_hint: u.email });
+      await F.reauthenticateWithPopup(u, p);
+    }
+    await u.getIdToken(true);
+  } catch (e) { return { feil: norsk(e) }; }
+  const uid = u.uid, bolker = async (liste, jobb) => { for (let i = 0; i < liste.length; i += 10) await Promise.all(liste.slice(i, i + 10).map(jobb)); };
+  stoppKo(); if (paaGang) await paaGang;
+  try {
+    si('Sletter bildene …');
+    await bolker((await F.listAll(F.ref(lager, 'brukere/' + uid))).items, r => F.deleteObject(r));
+    si('Sletter bakeloggen …');
+    await bolker((await F.getDocs(F.collection(db, 'brukere', uid, 'bak'))).docs, d => F.deleteDoc(d.ref));
+    await F.deleteDoc(innstRef());
+    await F.deleteDoc(F.doc(db, 'tilgang', epostId(u.email)));
+    si('Sletter kontoen …');
+    await F.deleteUser(u);
+  } catch (e) { return { feil: norsk(e) + ' Ikke alt ble slettet. Prøv igjen.' }; }
+  try { localStorage.removeItem(TILGANG_LAGER); await caches.delete(BILDECACHE); } catch (e) {}
+  return {};
+}
+
 /* ---------- Feilmeldinger på norsk ---------- */
 function norsk(feil) {
   const k = String((feil && feil.code) || ''), m = String((feil && feil.message) || feil || '');
@@ -393,7 +426,7 @@ window.Sky = {
   klar: () => !!auth, bruker, status, erAdmin, proevIgjen,
   sesjonSjekket: () => sesjonSjekket,
   paaEndring: cb => lyttere.push(cb), paaForeldet: cb => foreldetLyttere.push(cb),
-  loggInnGoogle, loggUt,
+  loggInnGoogle, loggUt, slettKonto,
   hentTilganger, giTilgang, avslaa, fjernTilgang,
   kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
   hentNed, lagreOpp, skyvNaa, slettede, ryddSlettede,

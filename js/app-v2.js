@@ -48,6 +48,7 @@ const STANDARD = {
   melEndring: null,           // ventende gramendring på mel: {i, gram, fra}
   kompSporsmal: false,        // kompensasjonsmodalen er reist av en endring
   melVelger: false,           // meltype-velgeren er åpen
+  kjokkenOk: false,           // «Kjøkkenet ditt» er besvart eller hoppet over
   ffTemp: null,               // forfermentens temperatur; null = planens forslag
   ffRomTemp: null,            // romtemp der forfermenten står/blandes; null = følg romTemp
   ffRomTid: null,             // timer i romtemp før kjøl (kald-start); null = motorens standard
@@ -616,6 +617,7 @@ function tegnPort() {
   wrap.appendChild(h('h1', { class: 'port-tittel' }, 'Forge Bakery'));
   wrap.appendChild(h('div', { class: 'port-under' },
     'Regn ut deigen, følg hevingen og ta vare på hvert bak. Alt følger deg til alle enhetene dine.'));
+  if (skyForm.slettet) wrap.appendChild(h('div', { class: 'varsel info', role: 'status' }, 'Kontoen og alt innholdet er slettet.'));
   const konto = tegnKonto();
   if (konto) wrap.appendChild(konto);
   wrap.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:14px;text-align:center' },
@@ -643,6 +645,14 @@ function renderInner() {
   if (S.ffTemp != null && isFinite(S.ffTemp) && S.ffTemp <= KALDGRENSE_APP
       && S.kjolskapTemp != null && isFinite(S.kjolskapTemp) && S.ffTemp !== +S.kjolskapTemp) {
     S.ffTemp = +S.kjolskapTemp;
+  }
+  const oppsett = skalSettesOpp();
+  if (oppsett || venterPaaForsteSvar()) {
+    byId('topp').replaceChildren();
+    byId('innhold').replaceChildren(oppsett ? tegnOppsett() : tegnSplash());
+    byId('bunnlinje').replaceChildren(); byId('bunnlinje').className = 'bunnlinje';
+    byId('bunnmeny').replaceChildren(); fjernBakteppe();
+    return;
   }
   const r = regn(S);
   const K = kjede(S, r, S.ferdigMs != null ? S.ferdigMs : standardFerdig());
@@ -1211,7 +1221,7 @@ function nyBakst(id) {
    selv, mens en svarteliste stille ville latt det overleve. */
 const BEHOLD_VED_NYSTART = [
   // Ditt, ikke bakstens
-  'loggListe', 'loggSlettet', 'favoritter', 'standardBrod', 'oppdatert',
+  'loggListe', 'loggSlettet', 'favoritter', 'standardBrod', 'oppdatert', 'kjokkenOk',
   // Utstyret på kjøkkenet og målingene av det
   'utstyr', 'maskin', 'vektTrinn', 'egenFriksjon', 'pyrexIOvn', 'kurvMaal',
   'kalib', 'kalibFor', 'kalibVekt', 'friksjonKalibrert', 'delteKalib', 'kalibDelt',
@@ -1904,12 +1914,12 @@ function tegnForferment(r) {
   })));
 
   // Plan-kobling
-  boks.appendChild(h('div', { class: 'varsel', style: 'display:flex;align-items:center;gap:8px' },
+  if (S.ff) boks.appendChild(h('div', { class: 'varsel', style: 'display:flex;align-items:center;gap:8px' },
     h('span', null, 'Antar planen ', h('b', null, r.plan.navn), '. Forfermentens timer og melandel styres av tidsplanen.'),
     h('button', { class: 'btn-ghost', style: 'margin-left:auto;white-space:nowrap', onClick: () => bytt('tid') }, 'Endre på Tid ›')));
 
   // Konsekvens + tabell + fordeler/ulemper
-  const ff = r.ffT;
+  const ff = S.ff ? r.ffT : FF_TYPER.find(x => x.id === 'ingen');
   if (S.ff && ff.id !== 'ingen' && r.forferment) {
     const f = r.forferment;
     boks.appendChild(tegnFfTemp(r, f));
@@ -2524,7 +2534,7 @@ function tegnTid(r, K) {
         h('div', { style: 'flex:1;min-width:0' },
           // «t til ovnen», ikke totalen: nedkjølingen er den samme for alle
           // planer og skjulte forskjellen mellom dem.
-          h('div', null, h('span', { class: 'p-navn' }, tp.navn),
+          h('div', null, h('span', { class: 'p-navn' }, tp.id === 'lang' && !prov.ffPaa ? 'Rolig dag' : tp.navn),
             h('span', { class: 'p-tid' }, fmt(pK.tilOvnenT, 1) + ' t til ovnen')),
           h('div', { class: 'p-sub' }, sub)),
         h('div', { class: 'p-loft' }, h('div', { class: 'v' }, String(prov.loft.loft)), h('div', { class: 'l' }, 'LØFT')))));
@@ -2641,7 +2651,7 @@ function tegnTid(r, K) {
       miniStepper('Kaldeste vann du får', S.kjolTemp != null ? S.kjolTemp : 3.5, 'kjolTemp', 0, 15, 0.5, ' °C')),
     h('div', { style: 'margin-top:10px' },
       h('div', { class: 'felt-label' }, 'Maskin'),
-      h('div', { class: 'piller', style: 'flex-wrap:wrap' }, ...['hand', 'planet', 'spiralHjemme', 'spiralProff', 'egen'].map(id =>
+      h('div', { class: 'piller', style: 'flex-wrap:wrap' }, ...['hand', 'planet', 'spiral', 'spiralHjemme', 'spiralProff', 'egen'].map(id =>
         h('button', { class: (S.maskin || 'spiralHjemme') === id ? 'paa' : '', style: 'flex:1 1 45%;font-size:.78rem', onClick: () => { S.maskin = id; oppdater(); } }, MASKIN_INFO[id].navn))),
       S.maskin === 'egen' ? h('div', { style: 'margin-top:8px' },
         miniStepper('Din friksjon (°C per min)', S.egenFriksjon || 0.4, 'egenFriksjon', 0.05, 2, 0.05, '')) : null,
@@ -2886,7 +2896,7 @@ function maskinInfoPanel(r) {
   panel.appendChild(h('button', { class: 'btn-ghost', style: 'margin-top:8px;font-size:.76rem', onClick: () => { S.visMaskiner = !vis; oppdater(); } },
     vis ? 'Skjul sammenligning' : 'Sammenlign maskinene ved ' + min + ' min ›'));
   if (vis) {
-    const rader = ['hand', 'spiralHjemme', 'planet', 'spiralProff'].map(id => {
+    const rader = ['hand', 'spiral', 'spiralHjemme', 'planet', 'spiralProff'].map(id => {
       const m = MASKIN_INFO[id];
       const stig = m.friksjon * min, wh = stig / 1.29;
       return h('div', { class: 'mi-rad' + (id === mid ? ' paa' : '') },
@@ -3725,7 +3735,7 @@ function tegnLogg(r) {
   if (!S.loggListe.length) {
     wrap.appendChild(h('div', { class: 'tomkort', style: 'margin-top:12px' },
       h('div', { class: 'hjelpetekst' }, 'Ingen bak logget ennå. Lagre det første når brødet er ute av ovnen — så kan du alltid hente oppskriften tilbake med «Bak dette på nytt».'),
-      Sky.bruker() && !gml.svar ? h('button', { class: 'btn btn-full', style: 'margin-top:10px', onClick: () => {
+      Sky.erAdmin() && !gml.svar ? h('button', { class: 'btn btn-full', style: 'margin-top:10px', onClick: () => {
         gml.aapen = true; render();
         document.querySelector('.utfelling').scrollIntoView({ block: 'start' });
       } }, 'Hent baket ditt fra den gamle appen') : null));
@@ -4749,6 +4759,7 @@ function tegnKonto() {
     if (skyForm.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, skyForm.feil));
     boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:10px' },
       'Appen får se navnet og e-postadressen din, ikke noe annet fra Google-kontoen. Nye kontoer må godkjennes før de slipper inn.'));
+    boks.appendChild(vilkaarslenker());
     return boks;
   }
   if (!Sky.bruker()) {
@@ -4778,8 +4789,9 @@ function tegnKonto() {
     'Loggen kom ikke opp i skyen, så ingenting er fjernet. ' + skyForm.utFeil));
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
     'Når du logger ut, forsvinner bakeloggen fra skjermen på denne enheten. Den hentes ned igjen når du logger inn.'));
-  boks.appendChild(tegnGammelKonto());
-  if (Sky.erAdmin()) boks.appendChild(tegnFolk());
+  if (Sky.erAdmin()) { boks.appendChild(tegnGammelKonto()); boks.appendChild(tegnFolk()); }
+  else boks.appendChild(tegnSlettKonto());
+  boks.appendChild(vilkaarslenker());
   return boks;
 }
 async function synkNaa() {
@@ -4788,6 +4800,79 @@ async function synkNaa() {
   await synkVedInnlogging();
   if (kanSynke()) { await synkBilder(); await Sky.skyvNaa(tilSky(S)); }
   skyForm.synker = false; render();
+}
+
+const vilkaarslenker = () => h('div', { class: 'vilkaar' },
+  h('a', { href: 'personvern.html' }, 'Personvern'), ' · ', h('a', { href: 'vilkar.html' }, 'Vilkår'));
+
+/* ---------- Slette kontoen ---------- */
+const slettK = { aapen: false, jobber: null, feil: null };
+function tegnSlettKonto() {
+  const w = h('div', null, utfelling('Slett kontoen', slettK.aapen, () => { slettK.aapen = !slettK.aapen; slettK.feil = null; render(); }));
+  if (!slettK.aapen) return w;
+  w.appendChild(h('div', { class: 'hjelpetekst' },
+    'Alt du har lagret i skyen slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre. Sikkerhetskopiene i skyen forsvinner av seg selv innen 30 dager.'));
+  w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
+  if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
+  w.appendChild(h('div', { class: 'knapperad' },
+    h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Behold kontoen'),
+    h('button', { class: 'btn', style: 'color:var(--color-danger)', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber || 'Slett alt')));
+  return w;
+}
+async function slettKontoen() {
+  if (slettK.jobber) return;
+  slettK.feil = null; slettK.jobber = 'Bekreft hos Google …'; render();
+  const svar = await Sky.slettKonto(t => { slettK.jobber = t; render(); });
+  slettK.jobber = null;
+  if (svar.feil) { slettK.feil = svar.feil; render(); return; }
+  _synkOk = false;                                 // ingenting herfra skal opp igjen
+  slettK.aapen = false; _harHentetNed = false;
+  try { Object.keys(localStorage).filter(k => k.indexOf(LAGER) === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  S = nyStandard(); if (window.__FB) window.__FB.S = S;
+  skyForm.slettet = true;
+  render();
+}
+
+/* ---------- Kom i gang: kjøkkenet ditt ----------
+   Regnestykket bygger på hva du elter med og steker i. En ny bruker skal svare
+   på det én gang, ikke oppdage at appen gikk ut fra et annet kjøkken. */
+const OPPSETT = { antall: 2, maskin: 'planet', utstyr: 'stopejern', form: 'rund' };
+let _oppsett = null;
+function skalSettesOpp() {
+  return typeof Sky !== 'undefined' && !!Sky.bruker() && _synkOk && !S.kjokkenOk && !S.loggListe.length && !S.loggSlettet.length
+    && !S.standardBrod && erFabrikkOppskrift(S) && !Object.keys(S.stegKvitt).length && !gml.aapen;
+}
+/* På en tom enhet vet vi ikke om kontoen er ny før skyen har svart. Til da
+   vises startbildet, ikke en fabrikkoppskrift som byttes ut et øyeblikk etter.
+   Svarer den ikke på åtte sekunder, åpnes appen likevel. */
+let _forsteSvar = false;
+const venterPaaForsteSvar = () => typeof Sky !== 'undefined' && !!Sky.bruker() && !_synkOk && !_forsteSvar
+  && !S.kjokkenOk && !S.oppdatert && !S.loggListe.length;
+function tegnOppsett() {
+  const v = _oppsett || (_oppsett = Object.assign({}, OPPSETT));
+  const gruppe = (tittel, felt, valg, hjelp) => h('div', { class: 'kort', role: 'group', 'aria-label': tittel },
+    h('div', { class: 'oppsett-spm' }, tittel),
+    h('div', { class: 'oppsett-valg' }, ...valg.map(([id, navn]) =>
+      h('button', { class: v[felt] === id ? 'paa' : '', 'aria-pressed': v[felt] === id ? 'true' : 'false', onClick: () => { v[felt] = id; render(); } }, navn))),
+    hjelp ? h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, hjelp) : null);
+  const ferdig = brukSvar => {
+    if (brukSvar) {
+      Object.assign(S, v, { eltMin: { hand: 20, planet: 8, spiral: 10 }[v.maskin] });
+      S.stekeProfil = profilForUtstyr(S.utstyr, S.form);
+      S.standardBrod = oppskriftAvtrykk();         // «Start på nytt» går tilbake hit, ikke til fabrikkoppsettet
+    }
+    S.kjokkenOk = true; S.skjerm = 'brodet'; _nullstillScroll = true; oppdater();
+  };
+  return h('div', { class: 'oppsett' },
+    h('h1', { class: 'port-tittel' }, 'Kjøkkenet ditt'),
+    h('div', { class: 'oppsett-under' }, 'Fire svar, så regner appen ut vann, gjær, tider og ovn for deg. Alt kan endres senere.'),
+    gruppe('Hvor mange brød baker du?', 'antall', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], 'Hvert på 800 g.'),
+    gruppe('Hva elter du med?', 'maskin', [['hand', 'For hånd'], ['planet', 'Kjøkkenmaskin'], ['spiral', 'Spiralmikser']], 'Maskinen varmer deigen, så den avgjør hvor kaldt vannet skal være.'),
+    gruppe('Hva steker du i?', 'utstyr', [['stopejern', 'Støpejernsgryte'], ['glass_stal', 'Glassgryte på bakestål'], ['apen', 'Bakestein'], ['brett', 'Vanlig brett eller form']]),
+    gruppe('Hva hever du i?', 'form', [['rund', 'Rund kurv'], ['avlang', 'Avlang kurv'], ['form', 'Brødform'], ['ingen', 'Ingen form']]),
+    h('button', { class: 'btn btn-primary btn-full', onClick: () => ferdig(true) }, 'Lag oppskriften min'),
+    h('button', { class: 'btn-ghost', style: 'display:block;margin:10px auto 0;min-height:44px', onClick: () => ferdig(false) }, 'Hopp over'),
+    Sky.erAdmin() ? h('button', { class: 'btn-ghost', style: 'display:block;margin:0 auto;min-height:44px', onClick: () => { gml.aapen = true; S.skjerm = 'logg'; render(); } }, 'Hent fra den gamle appen') : null);
 }
 
 /* ---------- Hente fra den gamle appen ---------- */
@@ -5263,7 +5348,9 @@ async function synkVedInnlogging() {
      så det lokale eksemplaret kan legges trygt tilbake i vinneren. */
   const lokaltBilde = {};
   alleBilder(S).forEach(x => { if (x.b.data || x.b.sti) lokaltBilde[x.b.id] = { data: x.b.data, sti: x.b.sti }; });
+  const nok = setTimeout(() => { if (!_forsteSvar) { _forsteSvar = true; render(); } }, 8000);
   const sky = await Sky.hentNed();
+  clearTimeout(nok); _forsteSvar = true;
   // Leseferil er IKKE det samme som «ingenting der oppe». Uten dette skillet
   // kunne et nettverksglipp få appen til å laste opp lokal tilstand over en
   // historikk den aldri fikk lest. `_harHentetNed` slippes, så neste
