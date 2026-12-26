@@ -1178,7 +1178,7 @@ function nyBakst(id) {
        260 °C — mens utstyret fortsatt var Pyrex som klokke, med tak på 230.
        Det er nøyaktig den bruddrisikoen data.js selv advarer mot. */
     stekeProfil: profilForUtstyr(S.utstyr, STANDARD.form),
-    form: STANDARD.form, aktivSteg: 0, aktivStegId: null, byttBekreft: null,
+    form: (S.standardBrod && S.standardBrod.form) || STANDARD.form, aktivSteg: 0, aktivStegId: null, byttBekreft: null,
     paramInfo: null, tilleggInfo: null, melInfo: null,
     /* Disse hører til BAKSTEN og må vike, ikke arves inn i den nye.
        `melOverstyr` var verst: en egen melblanding slår presetets eget mel, så
