@@ -16,7 +16,8 @@ const SUITER = [
   ['test-flytt', 'Inngangene: rota = V2, index-v1 = V1, videresending'],
   ['test-pwa', 'PWA: manifest, ikoner, service worker, offline'],
   ['test-cache', 'Cache: refresh gir ny kode uten tømming'],
-  ['test-sky', 'Firebase: tilgang, synk, bilder, overføring, deling (krever emulatorene)']
+  ['test-sky', 'Firebase: tilgang, synk, bilder, overføring, deling (krever emulatorene)'],
+  ['test-varsel', 'Varsel på låst telefon (krever emulatorene og npm install i varsel/)']
 ];
 
 function vent(url, forsok = 40) {

@@ -36,6 +36,10 @@ service cloud.firestore {
         && (request.resource.data.deigvekt == null || request.resource.data.deigvekt is number)
         && request.resource.data.oppdatert is int && maskin.size() <= 40;
     }
+    // Varslene skrives bare av serverkoden (varsel/). Brukeren kan fjerne sine egne sammen med kontoen.
+    match /varsler/{uid} {
+      allow delete: if request.auth.uid == uid && slettesNaa();
+    }
     match /brukere/{uid} {
       function min() { return godkjent() && request.auth.uid == uid; }
       allow get: if min();

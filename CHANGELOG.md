@@ -7,6 +7,15 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Varsel ved hvert steg, også på låst telefon
+
+Ny serverkode i `varsel/` (se `FIREBASE.md`), `push` i `sw.js`, og kortet «Varsle meg ved
+hvert steg» nederst på Prosess (`tegnPaaminnelse`, `sendVarsler` i `app-v2.js`). Appen sender hele planen på
+nytt når den endres; serveren kaster varsler fra en eldre plan. Knappen er skjult til
+serverkoden er lagt ut (`VARSEL_ER_UTE` i `js/sky.js`).
+
+---
+
 ## 26.12.2026 — Mer gjær i deig uten forferment
 
 Måldosen for direkte deig er hevet fra 2,30 til 3,00 (`maalDoseFor` i `engine.js`),

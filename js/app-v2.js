@@ -33,6 +33,7 @@ const STANDARD = {
   paramInfo: null, tilleggInfo: null, melInfo: null, meltallInfo: null,
   aktivSteg: 0, aktivStegId: null, regnskapAapen: false, byttBekreft: null,
   nyStartBekreft: false,      // «Start på nytt» venter på bekreftelse (visning)
+  varselPlan: false,          // «varsle meg ved hvert steg» for baket som pågår
   gjaerJuster: 1,             // kjøkkenfaktoren på gjæren, lært av loggen (1 = modellen)
   loggListe: [], lgNavn: '', lgKar: 8, lgHev: null, lgBilder: [], lgBrod: [], oppdatert: 0,
   lgLaas: null,               // låst oppskriftsavtrykk til NESTE loggpost: {nar, grov, hyd, loft, dose, oppskrift}
@@ -683,6 +684,7 @@ function renderInner() {
   const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, oppslag: tegnOppslag }[S.skjerm];
   innhold.replaceChildren(tegner(r, K));
   oppdaterWakeLock();
+  sjekkVarsler();
   /* Synlig vei VIDERE på steg 1–4: steg-pillen sier «1 av 5», men uten denne
      knappen var bunnmenyen eneste hint om at fanene er en sekvens — en
      førstegangsbruker ble stående (ux-review 01.08). */
@@ -3298,17 +3300,16 @@ function tegnTimerpanel() {
   // Ærlig om hva som skal til for at det faktisk ringer på telefonen.
   if (varslingStottes() && Notification.permission === 'default') {
     boks.appendChild(h('button', { class: 'btn btn-primary', style: 'width:100%;margin-top:8px;font-size:.82rem',
-      onClick: async () => { await beOmVarsling(); (S.timere || []).forEach(planleggVarsel); oppdater(); } },
+      onClick: async () => { await beOmVarsling(); (S.timere || []).forEach(planleggVarsel); await meldInnVarsel(); oppdater(); } },
       '🔔 Slå på varsling — så ringer det på telefonen'));
   } else if (varslingStottes() && Notification.permission === 'denied') {
     boks.appendChild(h('div', { class: 'timer-hint' },
       'Varsling er avslått for denne siden — timeren teller ned her, men ringer ikke. Slå den på igjen i nettleserens innstillinger.'));
-  } else if (varslingStottes() && Notification.permission === 'granted' && !planlagteVarslerStottes()) {
-    // Ærlig om den reelle begrensningen: uten en push-tjeneste kan ikke en PWA
-    // vekke en LÅST telefon. Timeren holder skjermen på mens den går (wakelock),
-    // så den ringer så lenge du ikke slår av skjermen selv.
+  } else if (varslingStottes() && Notification.permission === 'granted' && !planlagteVarslerStottes() && !(varselEnhet() || {}).token) {
+    // Bare en telefon som er meldt inn hos varseltjenesten, ringer når den er låst
+    // (se «Varsel på låst telefon»). Ellers må skjermen holdes på til timeren er ute.
     boks.appendChild(h('div', { class: 'timer-hint' },
-      'Telefonen holder skjermen på mens en timer går, så alarmen ringer. Låser du telefonen med av-knappen, kan varselet utebli — nettleseren får ikke vekke en helt lukket app uten en egen varslingstjeneste. La appen ligge åpen for de viktige timerne, eller legg planen i kalenderen nederst på Prosess.'));
+      'Telefonen holder skjermen på mens en timer går, så alarmen ringer. Låser du telefonen selv, kan varselet utebli. La appen ligge åpen, eller legg planen i kalenderen nederst på Prosess.'));
   }
   return boks;
 }
@@ -3360,10 +3361,8 @@ function tegnProsess(r, K) {
       h('span', { style: 'font-size:.76rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(s.tid))));
   });
 
-  if (K.some(s => +s.tid > Date.now() && !stegGjort(s.id))) wrap.appendChild(h('div', { class: 'info-boks', style: 'margin-top:10px' },
-    h('button', { class: 'btn btn-full', onClick: () => lastNedPlan(K) }, 'Legg planen i kalenderen'),
-    h('div', { class: 'hjelpetekst', style: 'margin-top:6px' },
-      'Kalenderen kan varsle ved hvert steg som gjenstår, også når telefonen er låst. Åpne filen etterpå, og sjekk at varslene kom med. Endrer du planen, henter du den på nytt.')));
+  const paaminnelse = tegnPaaminnelse(K);
+  if (paaminnelse) wrap.appendChild(paaminnelse);
 
   /* SISTE STEG: loggfør baket. Prosessen ender der brødet gjør det — med at
      du skriver ned hva som skjedde, mens du står med det. Nummeret følger
@@ -3971,6 +3970,7 @@ function lagreBak(r) {
     oppskrift: laas ? laas.oppskrift : oppskriftAvtrykk()
   }]);
   S.lgNavn = ''; S.lgHev = null; S.lgBilder = []; S.lgBrod = []; S.lgLaas = null;
+  S.varselPlan = false;
   S.stegKvitt = {};             // kvitteringene er levert — neste bak starter blankt
   /* Lagret fra Prosess (der skjemaet bor): gå til Logg og VIS posten. Uten
      dette ble man stående på et tomt skjema uten kvittering på at baket
@@ -3986,6 +3986,7 @@ function bakPaaNytt(b) {
   Object.keys(b.oppskrift).forEach(k => { S[k] = b.oppskrift[k]; });
   S.skjerm = 'brodet';
   S.lgRediger = null; S.lgSlett = null; S.byttBekreft = null;
+  S.varselPlan = false;
   S.stegKvitt = {};             // nytt bak, blanke kvitteringer
   oppdater();
 }
@@ -5584,6 +5585,8 @@ document.addEventListener('keydown', e => {
 (function apneFraAdresse() {
   const bedt = new URLSearchParams(location.search).get('skjerm');
   if (bedt && SKJERMER.some(s => s.id === bedt)) { S.skjerm = bedt; if (bedt === 'prosess') S.aktivSteg = 0; }
+  const steg = new URLSearchParams(location.search).get('steg');
+  if (steg && bedt === 'prosess') S.aktivStegId = steg;
 })();
 
 /* ============================================================
@@ -5697,11 +5700,123 @@ async function oppdaterWakeLock() {
   } catch (e) { _wakeLock = null; }
 }
 
+/* ---------- Varsel på låst telefon ----------
+   Serverkoden i varsel/ sender når et steg eller en timer er klar. Appen eier
+   planen: hver gang den endrer seg, sendes hele planen på nytt og erstatter den
+   forrige. Planen gjelder alle telefonene på kontoen, timerne bare denne.
+
+   `forgebakery.v2.varsel` er enhetens eget: hvem den er meldt inn for, og hva
+   som sist ble sendt. Den synkes ikke. */
+const VARSEL_LAGER = 'forgebakery.v2.varsel';
+let _varselFeil = null, _varselKlar = null, _varselSender = false, _varselUr = null, _varselProve = null;
+function varselEnhet() {
+  try { const v = JSON.parse(localStorage.getItem(VARSEL_LAGER)), b = Sky.bruker(); return v && b && v.uid === b.id ? v : null; } catch (e) { return null; }
+}
+function settVarselEnhet(v) { try { localStorage.setItem(VARSEL_LAGER, JSON.stringify(v)); } catch (e) {} }
+const erIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const naaKjede = () => kjede(S, regn(S), S.ferdigMs != null ? S.ferdigMs : standardFerdig());
+
+/* Melder telefonen inn. Kalles ved trykk første gang, og stille ved oppstart
+   etterpå: Google bytter adressen av og til. */
+async function meldInnVarsel() {
+  if (typeof Sky === 'undefined' || !Sky.bruker() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+  if (!(await Sky.varselStottes())) return false;
+  try {
+    const token = await Sky.varselToken(), v = varselEnhet(), b = Sky.bruker();
+    if (!token || !b) return false;
+    if (v && v.token === token) return true;
+    const svar = await Sky.sendVarsel({ token });
+    if (svar.feil) { _varselFeil = svar.feil; return false; }
+    settVarselEnhet({ uid: b.id, token, plan: (v && v.plan) || '[]', timere: '[]' });
+    _varselFeil = null;
+    return true;
+  } catch (e) { _varselFeil = 'Telefonen lot seg ikke melde på varsler. Prøv igjen.'; return false; }
+}
+async function varslePlan(paa) {
+  if (paa) {
+    const svar = await beOmVarsling();
+    if (svar !== 'granted') { oppdater(); return; }
+    if (!(await meldInnVarsel())) { _varselFeil = _varselFeil || 'Denne nettleseren støtter ikke varsler når appen er lukket.'; render(); return; }
+    // Uten et valgt tidspunkt flytter planen seg med døgnet. Et varsel trenger et fast.
+    if (S.ferdigMs == null) S.ferdigMs = standardFerdig();
+  }
+  S.varselPlan = paa; oppdater();
+}
+/* Lås telefonen og kjenn etter: eneste sikre måten å vite at det virker. */
+async function proveVarsel() {
+  _varselProve = 'Sender …'; render();
+  const svar = (await meldInnVarsel()) ? await Sky.sendVarsel({ gruppe: 'prove', poster: [{ id: 'prove', tekst: 'Varslene virker.', tid: Date.now() + 15000 }] }) : { feil: _varselFeil || 'Telefonen er ikke meldt på varsler.' };
+  _varselProve = svar.feil || 'Lås telefonen nå. Varselet kommer om omtrent 15 sekunder.'; render();
+}
+
+/* Sender planen og timerne når de er endret siden sist. Kalles etter hver
+   opptegning, og venter til trykkingen har gitt seg. */
+function sjekkVarsler() {
+  if (_varselUr || _varselSender || !varselEnhet() && !S.varselPlan) return;
+  _varselUr = setTimeout(() => { _varselUr = null; sendVarsler(); }, 1500);
+}
+async function sendVarsler() {
+  if (_varselUr) { clearTimeout(_varselUr); _varselUr = null; }
+  // Flettes først: en enhet som har ligget i skuffen, skal ikke sende en gammel plan.
+  if (_varselSender || !kanSynke()) return;
+  const uid = Sky.bruker().id, v = varselEnhet() || { uid, token: null, plan: '[]', timere: '[]' };
+  let steg = [];
+  if (S.varselPlan) {
+    const K = naaKjede();
+    // Glemt på: et bak som var ferdig for lenge siden, skal ikke varsle om neste.
+    if (K.length && +K[K.length - 1].tid < Date.now() - 6 * 3600000) { S.varselPlan = false; lagre(); }
+    else steg = K.filter(s => !stegGjort(s.id)).slice(0, 40).map(s => ({ id: String(s.id).slice(0, 60), tekst: ('Nå: ' + s.navn).slice(0, 160), tid: Math.round(+s.tid / 60000) * 60000 }));
+  }
+  const timere = v.token ? (S.timere || []).filter(t => !t.ringt).slice(0, 40).map(t => ({ id: t.id, tekst: (t.navn + ': tiden er ute').slice(-160), tid: t.slutt })) : [];
+  _varselSender = true;
+  let feilet = null;
+  for (const [navn, poster] of [['plan', steg], ['timere', timere]]) {
+    const avtrykk = JSON.stringify(poster);
+    if (avtrykk === v[navn]) continue;
+    const svar = await Sky.sendVarsel({ gruppe: navn, poster });
+    if (svar.feil) { feilet = svar; break; }
+    v[navn] = avtrykk;
+    if (Sky.bruker() && Sky.bruker().id === uid) settVarselEnhet(v);
+  }
+  _varselSender = false;
+  const foer = _varselFeil; _varselFeil = feilet ? feilet.feil : null;
+  if (foer !== _varselFeil) render();
+  if (feilet && feilet.midlertidig && navigator.onLine !== false) _varselUr = setTimeout(() => { _varselUr = null; sendVarsler(); }, 60000);
+}
+addEventListener('online', () => sjekkVarsler());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _varselUr) sendVarsler(); });
+
+/* Kortet på Prosess: varsel på telefonen først, kalenderen som reserve. */
+function tegnPaaminnelse(K) {
+  const naa = Date.now(), igjen = K.filter(s => +s.tid > naa && !stegGjort(s.id));
+  if (!igjen.length) return null;
+  const boks = h('div', { class: 'info-boks', style: 'margin-top:10px' }), hjelp = t => h('div', { class: 'hjelpetekst', style: 'margin-top:6px' }, t);
+  const paa = S.varselPlan && !!varselEnhet();
+  if (_varselKlar === null && typeof Sky !== 'undefined') { _varselKlar = false; Sky.varselStottes().then(j => { if (j) { _varselKlar = true; render(); } }); }
+  if (paa) {
+    boks.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px' },
+      h('div', { style: 'flex:1;min-width:0;font-size:.86rem;line-height:1.45' }, h('b', null, 'Telefonen varsler deg ved hvert steg. '), 'Neste: ' + igjen[0].navn + ', ' + klokke(igjen[0].tid) + '.'),
+      h('button', { class: 'btn', onClick: () => varslePlan(false) }, 'Slå av')));
+    boks.appendChild(h('button', { class: 'btn btn-full', style: 'margin-top:8px', onClick: proveVarsel }, 'Send et prøvevarsel'));
+    boks.appendChild(hjelp(h('span', { role: 'status' }, _varselProve || 'Varslene kommer også når telefonen er låst. Den må ha nett.')));
+  } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+    boks.appendChild(hjelp('Varsler er slått av for appen. Slå dem på i innstillingene på telefonen for å få varsel ved hvert steg.'));
+  } else if (typeof Notification !== 'undefined' && _varselKlar) {
+    boks.appendChild(h('button', { class: 'btn btn-primary btn-full', onClick: () => varslePlan(true) }, 'Varsle meg ved hvert steg'));
+    boks.appendChild(hjelp('Telefonen varsler også når den er låst.'));
+  } else if (erIphone() && typeof Sky !== 'undefined' && Sky.varselErUte()) {
+    boks.appendChild(hjelp('Vil du ha varsel ved hvert steg? Trykk Del i Safari, velg «Legg til på Hjem-skjerm», og åpne appen derfra.'));
+  }
+  if (_varselFeil) boks.appendChild(h('div', { class: 'varsel', role: 'status', style: 'margin-top:8px' }, _varselFeil));
+  boks.appendChild(h('button', { class: 'btn btn-full', style: 'margin-top:10px', onClick: () => lastNedPlan(K) }, 'Legg planen i kalenderen'));
+  return boks;
+}
+
 async function startTimer(navn, minutter, stegId) {
   const tillat = await beOmVarsling();
   const t = { id: timerId(), navn: navn || 'Timer', slutt: Date.now() + Math.round(minutter * 60000), stegId: stegId || null, ringt: false };
   S.timere = (S.timere || []).concat([t]);
-  if (tillat === 'granted') planleggVarsel(t);
+  if (tillat === 'granted') { planleggVarsel(t); meldInnVarsel().then(sjekkVarsler); }
   oppdaterWakeLock();
   oppdater();
 }

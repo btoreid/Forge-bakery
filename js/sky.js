@@ -12,6 +12,7 @@
      maskinkalibrering/{maskin}  delte målinger
      tilgang/{epost}             hvem som får bruke appen ({admin, navn})
      foresporsler/{uid}          noen har logget inn og venter på tilgang
+     varsler/{uid}               telefonene som skal varsles (bare serverkoden i varsel/ skriver)
      Storage: brukere/{uid}/{bilde}.jpg
 
    Hver bak er et eget dokument med vilje: to enheter som logger hvert sitt bak
@@ -51,6 +52,8 @@ function init() {
   if (location.protocol === 'file:') return;
   try {
     const app = F.initializeApp(emu ? Object.assign({}, window.FB_CONFIG, { projectId: 'demo-forge-bakery', storageBucket: 'demo-forge-bakery.appspot.com' }) : window.FB_CONFIG);
+    fbApp = app;
+    if (emu) varselUrl = 'http://127.0.0.1:5001/varselPlan';
     auth = F.initializeAuth(app, {
       persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence],
       popupRedirectResolver: F.browserPopupRedirectResolver
@@ -167,6 +170,9 @@ async function slettKonto(si) {
     await bolker((await F.listAll(F.ref(lager, 'brukere/' + uid))).items, r => F.deleteObject(r));
     si('Sletter bakeloggen …');
     await bolker((await F.getDocs(F.collection(db, 'brukere', uid, 'bak'))).docs, d => F.deleteDoc(d.ref));
+    await F.deleteDoc(F.doc(db, 'varsler', uid));
+    if (!window.Sky._testToken) try { if (localStorage.getItem('forgebakery.v2.varsel')) await F.deleteToken(F.getMessaging(fbApp)); } catch (e) {}
+    try { localStorage.removeItem('forgebakery.v2.varsel'); } catch (e) {}
     await F.deleteDoc(innstRef());
     await F.deleteDoc(F.doc(db, 'tilgang', epostId(u.email)));
     si('Sletter kontoen …');
@@ -202,6 +208,7 @@ async function loggInnGoogle() {
 }
 async function loggUt() {
   stoppKo();
+  await Promise.race([glemVarsel(), new Promise(f => setTimeout(f, 4000))]);
   try { localStorage.removeItem(TILGANG_LAGER); } catch (e) {}
   try { await caches.delete(BILDECACHE); } catch (e) {}
   if (auth) await F.signOut(auth);
@@ -260,6 +267,53 @@ async function slettBilder(stier) {
     try { await F.deleteObject(fil(s)); } catch (e) {}
     try { await (await caches.open(BILDECACHE)).delete(cacheNokkel(s)); } catch (e) {}
   }
+}
+
+/* ---------- Varsler til låst telefon ----------
+   Telefonen får en adresse (token) hos Google, og serverkoden i varsel/ sender
+   til den når et steg er klart. Se varsel/kjerne.js for grensene. */
+const VARSEL_ER_UTE = false;   // settes til true når varsel/ er lagt ut (verktoy/varsel-oppsett.sh)
+const ENHET_LAGER = 'forgebakery.v2.enhet';
+let fbApp = null, varselUrl = 'https://europe-west1-forge-bakery.cloudfunctions.net/varselPlan';
+function enhetId() {
+  let id = null;
+  try { id = localStorage.getItem(ENHET_LAGER); } catch (e) {}
+  if (!id) {
+    id = [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(ENHET_LAGER, id); } catch (e) {}
+  }
+  return id;
+}
+async function varselStottes() {
+  if (window.Sky._testToken) return true;
+  if (!VARSEL_ER_UTE) return false;
+  try { return !!fbApp && await F.isSupported(); } catch (e) { return false; }
+}
+async function varselToken() {
+  if (window.Sky._testToken) return window.Sky._testToken();
+  return F.getToken(F.getMessaging(fbApp), { serviceWorkerRegistration: await navigator.serviceWorker.ready });
+}
+async function sendVarsel(innhold) {
+  if (!bruker()) return { feil: 'Ikke innlogget.' };
+  try {
+    const svar = await fetch(varselUrl, {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() },
+      body: JSON.stringify({ data: Object.assign({ enhet: enhetId() }, innhold) })
+    });
+    const j = await svar.json().catch(() => ({}));
+    if (svar.ok) return {};
+    const st = (j.error && j.error.status) || '';
+    return { feil: st === 'RESOURCE_EXHAUSTED' ? 'Du har nådd dagens grense for varsler.' : 'Varseltjenesten svarer ikke akkurat nå.', midlertidig: st !== 'RESOURCE_EXHAUSTED' };
+  } catch (e) { return { feil: 'Får ikke kontakt med varseltjenesten. Prøver igjen når du har nett.', midlertidig: true }; }
+}
+/* Telefonen skal slutte å ringe for en konto som er logget ut av den. */
+async function glemVarsel() {
+  let harBrukt = false;
+  try { harBrukt = !!localStorage.getItem('forgebakery.v2.varsel'); localStorage.removeItem('forgebakery.v2.varsel'); } catch (e) {}
+  if (!harBrukt) return;
+  await sendVarsel({ token: null });
+  if (!window.Sky._testToken) try { await F.deleteToken(F.getMessaging(fbApp)); } catch (e) {}
 }
 
 /* ---------- Data ned ---------- */
@@ -430,7 +484,8 @@ window.Sky = {
   hentTilganger, giTilgang, avslaa, fjernTilgang,
   kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
   hentNed, lagreOpp, skyvNaa, slettede, ryddSlettede,
-  lastOppBilde, lastNedBilde, slettBilder
+  lastOppBilde, lastNedBilde, slettBilder,
+  varselErUte: () => VARSEL_ER_UTE, varselStottes, varselToken, sendVarsel
 };
 init();
 })();

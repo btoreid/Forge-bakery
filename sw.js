@@ -38,7 +38,7 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb2';
+const VERSJON = 'forgebakery-fb3';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 
@@ -127,6 +127,25 @@ async function navigasjon(req) {
   return ut;
 }
 
+/* ---------- Varsel fra serveren ----------
+   Kommer fram også når telefonen er låst og appen er lukket. iPhone trekker
+   tilbake tillatelsen hvis et varsel mottas uten å vises, så det vises alltid
+   noe. Taggen er den samme som appen selv bruker for timere, så en timer aldri
+   gir to varsler. */
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json().data || {}; } catch (f) {}
+  const timer = d.type === 'timere';
+  e.waitUntil(self.registration.showNotification('Forge Bakery', {
+    body: d.tekst || 'Et steg i bakingen er klart.',
+    tag: timer ? 'baketimer-' + d.id : 'steg-' + (d.id || ''),
+    icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png',
+    vibrate: [300, 120, 300, 120, 300], requireInteraction: true, renotify: !timer,
+    timestamp: +d.tid || Date.now(),
+    data: timer ? { timerId: d.id } : { stegId: d.type === 'steg' ? d.id : null }
+  }));
+});
+
 /* ---------- Baketimere: trykk på varselet ----------
    Et timer-varsel (også de OS-planlagte via TimestampTrigger) håndteres her.
    Trykker man på det, hentes en åpen fane fram — eller appen åpnes — og
@@ -145,7 +164,7 @@ self.addEventListener('notificationclick', e => {
       }
     }
     if (self.clients.openWindow) {
-      await self.clients.openWindow(absolutt('./') + '?skjerm=prosess');
+      await self.clients.openWindow(absolutt('./') + '?skjerm=prosess' + (data.stegId ? '&steg=' + encodeURIComponent(data.stegId) : ''));
     }
   })());
 });

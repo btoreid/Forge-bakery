@@ -21,8 +21,16 @@ En bruker kan slette kontoen sin selv under Logg. Appen ber om ny Google-bekreft
 - En nyere utgave i skyen blir aldri overskrevet av en eldre.
 - Firestore kopieres daglig, og bøtta tar vare på slettede og overskrevne filer i 30 dager.
 
+## Varsler til låst telefon
+- `varsel/` er den eneste serverkoden: `varselPlan` tar imot planen fra appen, Cloud Tasks venter, og `varselSend` sender til telefonene gjennom Firebase Cloud Messaging. Reglene og grensene står i `varsel/kjerne.js`.
+- Telefonene ligger i `varsler/{uid}`, som bare serverkoden kan lese og skrive. Utlogging fjerner telefonen, sletting av kontoen fjerner dokumentet.
+- Koden legges ut for hånd fra Cloud Shell: `bash verktoy/varsel-oppsett.sh`. Utleggingen fra GitHub har bevisst ikke tilgang til det. `VARSEL_ER_UTE` i `js/sky.js` viser eller skjuler knappen i appen.
+- Kostnadsvakten stopper køen og stenger `varselPlan` når kostnadsgrensen er nådd.
+
 ## Utlegging
 `.github/workflows/deploy.yml` legger ut uten lagret nøkkel (Workload Identity Federation).
 
 ## Test
+`tester/test-varsel.js` trenger `npm install` i `varsel/`.
+
 `npm run emulator` i `verktoy/`, så `node tester/kjor-alle.js`. `FB_EKSPORT=<mappe>` bruker en ekte eksport i overføringstesten. Eksporter er private og skal ikke inn i repoet.

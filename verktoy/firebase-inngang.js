@@ -6,3 +6,4 @@ export { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, reauthenticateWithPopup, deleteUser, connectAuthEmulator } from 'firebase/auth';
 export { getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, setDoc, deleteDoc, runTransaction } from 'firebase/firestore/lite';
 export { getStorage, connectStorageEmulator, ref, uploadBytes, getBlob, getMetadata, deleteObject, listAll } from 'firebase/storage';
+export { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
