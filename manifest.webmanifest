@@ -16,6 +16,9 @@
     { "src": "icons/icon-512-v2.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/maskable-512-v2.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "icons/skjerm-pc.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Oppskriften og deigregnskapet på PC" }
+  ],
   "shortcuts": [
     { "name": "Følg prosessen", "short_name": "Prosess", "url": "./?skjerm=prosess",
       "icons": [{ "src": "icons/icon-192-v2.png", "sizes": "192x192" }] },

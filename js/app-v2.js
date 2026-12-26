@@ -627,6 +627,43 @@ function tegnPort() {
   return wrap;
 }
 
+/* ---------- PC ----------
+   Samme skjermer og samme kode som på telefonen. På bred skjerm står menyen til
+   venstre, innholdet i to spalter, og deigregnskapet fast til høyre når det er
+   plass. Bredden må stemme med media-spørringene nederst i style-v2.css. */
+const erPC = window.matchMedia('(min-width: 960px)');
+const harSidefelt = window.matchMedia('(min-width: 1280px)');
+[erPC, harSidefelt].forEach(m => m.addEventListener('change', () => { S.regnskapAapen = false; fjernBakteppe(); render(); }));
+/* Skjermen sier selv hvor andre spalte begynner. Fast delepunkt, ikke
+   automatisk balansering: da hopper ikke et kort over i naboen når det åpnes. */
+function nySpalte(wrap) { wrap._spalte = wrap.childNodes.length; }
+function delIKolonner(wrap) {
+  if (!erPC.matches || !wrap._spalte) return;
+  const barn = [...wrap.childNodes];
+  wrap.replaceChildren(
+    h('div', { class: 'spalte' }, ...barn.slice(0, wrap._spalte)),
+    h('div', { class: 'spalte' }, ...barn.slice(wrap._spalte)));
+  wrap.classList.add('spalter');
+}
+/* Chrome og Edge melder fra når appen kan installeres. På telefonen lar vi
+   nettleseren spørre selv; på PC er knappen lettere å finne i menyen. */
+let _installer = null;
+window.addEventListener('beforeinstallprompt', e => {
+  if (!erPC.matches) return;
+  e.preventDefault(); _installer = e; render();
+});
+window.addEventListener('appinstalled', () => { _installer = null; render(); });
+function tegnInstaller() {
+  if (!_installer || !erPC.matches) return null;
+  return h('div', { class: 'installer' },
+    h('button', { class: 'btn btn-primary btn-full', onClick: async () => {
+      const e = _installer; _installer = null;
+      try { await e.prompt(); await e.userChoice; } catch (x) {}
+      render();
+    } }, 'Installer på PC-en'),
+    h('div', { class: 'hjelpetekst' }, 'Får eget ikon og eget vindu.'));
+}
+
 function renderInner() {
   // Porten tegnes i stedet for appen, ikke oppå den: da finnes det ingen vei
   // rundt, og ingen halvferdig tilstand bak et overlegg.
@@ -682,7 +719,10 @@ function renderInner() {
   const caret = aktiv && aktiv.selectionStart != null ? aktiv.selectionStart : null;
 
   const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, oppslag: tegnOppslag }[S.skjerm];
-  innhold.replaceChildren(tegner(r, K));
+  const skjerm = tegner(r, K);
+  delIKolonner(skjerm);
+  innhold.className = 'innhold s-' + S.skjerm + (S.skjerm === 'oppslag' && S.oppslag && S.oppslag !== 'meny' ? ' lesing' : '');
+  innhold.replaceChildren(skjerm);
   oppdaterWakeLock();
   sjekkVarsler();
   /* Synlig vei VIDERE på steg 1–4: steg-pillen sier «1 av 5», men uten denne
@@ -722,6 +762,8 @@ function renderInner() {
   byId('bunnmeny').replaceChildren(...SKJERMER.map(s =>
     h('button', { class: s.id === S.skjerm ? 'paa' : '', 'aria-current': s.id === S.skjerm ? 'page' : null, onClick: () => bytt(s.id) },
       h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(s.id)), s.navn)));
+  const inst = tegnInstaller();
+  if (inst) byId('bunnmeny').appendChild(inst);
 }
 
 /* ---------- Tilbakeknappen ----------
@@ -823,6 +865,20 @@ function tegnBunnlinje(r, K) {
      nytt hver gang — et blink for hvert trykk mens regnskapet stod åpent. */
   if (!S.regnskapAapen) fjernBakteppe();
   if (['logg', 'oppslag'].includes(S.skjerm)) { bl.replaceChildren(); bl.className = 'bunnlinje'; S.regnskapAapen = false; fjernBakteppe(); return; }
+  if (harSidefelt.matches) {
+    // Fast felt til høyre: ingen stripe, ingen åpning og lukking.
+    S.regnskapAapen = false; fjernBakteppe();
+    const sc = bl.scrollTop;
+    bl.className = 'bunnlinje sidefelt';
+    bl.replaceChildren(h('div', { class: 'regnskap-ark-flat' },
+      h('h2', null, 'Deigregnskap'),
+      h('div', { class: 'nokkeltall' }, ...[[g0(r.totalVekt), 'deig'], [veiG(r.gjaerTotal), 'gjær'], [String(r.loft.loft), 'løft'], [fmt(K.totalT, 1) + ' t', 'total tid']]
+        .map(([v, n]) => h('div', null, h('b', null, v), h('span', null, n)))),
+      ...regnskapInnmat(r, K)));
+    bl.scrollTop = sc;
+    return;
+  }
+  if (bl.querySelector('.regnskap-ark-flat')) bl.replaceChildren();   // vinduet ble gjort smalere
   bl.className = 'bunnlinje' + (S.regnskapAapen ? ' open' : '');
   /* Stripa er ETT element som gjenbrukes — bare innholdet byttes.
      Før ble hele bunnlinja tømt med `replaceChildren`, og da forsvant ARKET med
@@ -1022,6 +1078,7 @@ function tegnBrodet(r, K) {
       h('div', { class: 'piller' }, ...[[1, 'hele gram'], [0.1, '0,1 g']].map(([v, navn]) =>
         h('button', { class: (S.vektTrinn || 1) === v ? 'paa' : '', onClick: () => { S.vektTrinn = v; oppdater(); } }, navn))))));
 
+  nySpalte(wrap);
   // Form og kurv (styrer stekeutstyret, ikke bare utseendet)
   if (r.bt.rute !== 'preset') wrap.appendChild(tegnFormKurv(r, emneMasse));
 
@@ -1554,6 +1611,7 @@ function tegnDeigen(r) {
     wrap.appendChild(vk);
   }
 
+  nySpalte(wrap);
   // 4–6 · Frø, korn, smak
   wrap.appendChild(tilleggSeksjon(r));
 
@@ -2605,6 +2663,7 @@ function tegnTid(r, K) {
 
   // Redigerbar heveplan + «løs for»
   wrap.appendChild(tegnHeveplan(r));
+  nySpalte(wrap);
 
   // Varmebalanse — vanntemperaturen fra mel- og romtemperatur (README: Tid har
   // varmebalanse). Alle tallene kommer fra regn(); her er bare kontrollene.
@@ -3350,6 +3409,7 @@ function tegnProsess(r, K) {
     h('button', { class: 'btn', style: 'flex:1', disabled: i === 0 ? '' : null, onClick: () => settSteg(i - 1) }, '‹ Forrige'),
     h('button', { class: 'btn btn-primary', style: 'flex:1', disabled: i === K.length - 1 ? '' : null, onClick: () => settSteg(i + 1) }, 'Neste ›')));
 
+  nySpalte(wrap);
   wrap.appendChild(h('div', { class: 'seksjonstittel' }, 'Hele prosessen · totalt ' + fmt(K.totalT, 1) + ' t'));
   K.forEach((s, j) => {
     const gjort = stegGjort(s.id);
@@ -3758,6 +3818,7 @@ function tegnLogg(r) {
     // ville gitt feil rad ved rediger/slett.
     for (let i = S.loggListe.length - 1; i >= 0; i--) wrap.appendChild(loggPost(S.loggListe[i], i));
   }
+  nySpalte(wrap);
   // NB: tegnUtenKonto() returnerer null når man er utlogget eller bøtta er tom,
   // og appendChild(null) kaster. h() tåler null-barn; appendChild gjør det ikke.
   const slettet = tegnSlettede();
@@ -5526,6 +5587,7 @@ document.addEventListener('keydown', e => {
     // Det historiske regnskapsarket fra loggen lukker også på Esc — men bare
     // når bildevisningen ikke ligger over: innerste lag først.
     if (e.key === 'Escape' && S.lgRegnskap) { S.lgRegnskap = null; oppdater(); }
+    else if (e.key === 'Escape' && S.regnskapAapen) { S.regnskapAapen = false; oppdater(); }
     return;
   }
   if (e.key === 'Escape') { S.bildeVis = null; oppdater(); }
@@ -5743,6 +5805,7 @@ addEventListener('online', () => sjekkVarsler());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _varselUr) sendVarsler(); });
 
 /* Kortet på Prosess: varsel på telefonen først, kalenderen som reserve. */
+const PC_VARSEL = 'Varslene kommer på denne PC-en så lenge nettleseren kjører. Slå dem på i appen på telefonen også, så får du dem der.';
 function tegnPaaminnelse(K) {
   const naa = Date.now(), igjen = K.filter(s => +s.tid > naa && !stegGjort(s.id));
   if (!igjen.length) return null;
@@ -5751,15 +5814,15 @@ function tegnPaaminnelse(K) {
   if (_varselKlar === null && typeof Sky !== 'undefined') { _varselKlar = false; Sky.varselStottes().then(j => { if (j) { _varselKlar = true; render(); } }); }
   if (paa) {
     boks.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px' },
-      h('div', { style: 'flex:1;min-width:0;font-size:.86rem;line-height:1.45' }, h('b', null, 'Telefonen varsler deg ved hvert steg. '), 'Neste: ' + igjen[0].navn + ', ' + klokke(igjen[0].tid) + '.'),
+      h('div', { style: 'flex:1;min-width:0;font-size:.86rem;line-height:1.45' }, h('b', null, (erPC.matches ? 'PC-en' : 'Telefonen') + ' varsler deg ved hvert steg. '), 'Neste: ' + igjen[0].navn + ', ' + klokke(igjen[0].tid) + '.'),
       h('button', { class: 'btn', onClick: () => varslePlan(false) }, 'Slå av')));
     boks.appendChild(h('button', { class: 'btn btn-full', style: 'margin-top:8px', onClick: proveVarsel }, 'Send et prøvevarsel'));
-    boks.appendChild(hjelp(h('span', { role: 'status' }, _varselProve || 'Varslene kommer også når telefonen er låst. Den må ha nett.')));
+    boks.appendChild(hjelp(h('span', { role: 'status' }, _varselProve || (erPC.matches ? PC_VARSEL : 'Varslene kommer også når telefonen er låst. Den må ha nett.'))));
   } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
-    boks.appendChild(hjelp('Varsler er slått av for appen. Slå dem på i innstillingene på telefonen for å få varsel ved hvert steg.'));
+    boks.appendChild(hjelp('Varsler er slått av for appen. Slå dem på i innstillingene for å få varsel ved hvert steg.'));
   } else if (typeof Notification !== 'undefined' && _varselKlar) {
     boks.appendChild(h('button', { class: 'btn btn-primary btn-full', onClick: () => varslePlan(true) }, 'Varsle meg ved hvert steg'));
-    boks.appendChild(hjelp('Telefonen varsler også når den er låst.'));
+    boks.appendChild(hjelp(erPC.matches ? PC_VARSEL : 'Telefonen varsler også når den er låst.'));
   } else if (erIphone() && typeof Sky !== 'undefined' && Sky.varselErUte()) {
     boks.appendChild(hjelp('Vil du ha varsel ved hvert steg? Trykk Del i Safari, velg «Legg til på Hjem-skjerm», og åpne appen derfra.'));
   }

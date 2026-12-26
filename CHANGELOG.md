@@ -7,6 +7,16 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — PC-versjon
+
+Samme app, innlogging og data, med eget oppsett fra 960 px bredde: meny til venstre og to
+spalter. Fra 1280 px står deigregnskapet fast til høyre. Telefonoppsettet er uendret.
+Skjermene markerer selv hvor andre spalte begynner (`nySpalte`, `delIKolonner` i `app-v2.js`),
+og stilen ligger nederst i `style-v2.css`. «Installer på PC-en» vises i menyen når Chrome
+eller Edge tilbyr det (`tegnInstaller`). Test: `tester/test-pc.js`.
+
+---
+
 ## 26.12.2026 — «Be om tilgang», og avslag sletter kontoen
 
 En ukjent konto sender ikke lenger søknad bare ved å logge inn: man trykker «Be om tilgang»

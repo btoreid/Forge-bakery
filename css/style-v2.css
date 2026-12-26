@@ -1038,3 +1038,81 @@ body:has(> .side) { background: #f5ead8; }
   .hev-valg { grid-template-columns: 1fr; }
   .bunnmeny button { font-size: .58rem; }
 }
+
+/* ============================================================
+   PC — bred skjerm
+   ============================================================
+   Bare plasseringen er ny; kort, knapper og skrift er de samme som på telefonen.
+   960 px: meny til venstre og to spalter. 1280 px: deigregnskapet fast til høyre.
+   Grensene finnes også i app-v2.js (`erPC`, `harSidefelt`). */
+@media (min-width: 960px) {
+  body { padding: 0; background: var(--color-bg); }
+  #telefon {
+    max-width: none; height: 100vh; height: 100svh; border-radius: 0; box-shadow: none;
+    display: grid; grid-template-columns: 224px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "meny topp" "meny innhold" "meny bunn";
+  }
+  /* Pålogging, oppstart og delt oppskrift har ingen meny: smal spalte midt på. */
+  #telefon:has(> .bunnmeny:empty) { display: flex; }
+  #telefon:has(> .bunnmeny:empty) > .innhold > * { max-width: 480px; margin: 0 auto; }
+  #telefon > .bunnmeny:empty { display: none; }
+
+  .topp { grid-area: topp; padding: 20px 32px 16px; }
+  .topp h1 { font-size: 1.6rem; }
+  .innhold { grid-area: innhold; padding: 24px 32px 32px; }
+  .innhold > * { max-width: 1120px; }
+  .bunnlinje { grid-area: bunn; }
+  .bunnlinje:empty { border: none; }
+  .bunnlinje .stripe { padding-left: 32px; padding-right: 32px; font-size: .86rem; }
+  .regnskap-ark { left: 32px; right: auto; width: 460px; }
+  .regnskap-ark.logg-ark { left: 50%; margin-left: -260px; width: 520px; }
+
+  .bunnmeny {
+    grid-area: meny; flex-direction: column; gap: 4px; padding: 22px 14px 18px;
+    border-top: none; border-right: 1px solid var(--color-neutral-200);
+    background: var(--color-neutral-100); box-sizing: border-box; overflow-y: auto;
+  }
+  .bunnmeny::before {
+    content: 'Forge Bakery'; font-family: var(--font-heading); font-size: 1.2rem;
+    padding: 4px 12px 18px; color: var(--color-text);
+  }
+  .bunnmeny > button {
+    flex: 0 0 auto; flex-direction: row; gap: 12px; min-height: 44px; padding: 8px 12px;
+    border-radius: 12px; font-size: .92rem; letter-spacing: 0;
+  }
+  .bunnmeny > button:nth-of-type(6) { margin-top: 18px; }   /* oppskriften over, bakingen under */
+  .bunnmeny > button.paa { background: var(--color-accent-100); }
+  .bunnmeny > button.paa .ikon { background: none; }
+  .installer { margin-top: auto; padding-top: 18px; }
+  .installer .hjelpetekst { text-align: center; margin-top: 6px; }
+
+  .spalter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .spalte { min-width: 0; }
+  .spalte > :first-child { margin-top: 0 !important; }
+  .innhold > .btn-full { display: block; width: 320px; margin: 24px 0 4px !important; }
+  .innhold.s-forferment > *, .innhold.s-autolyse > *, .innhold.lesing > * { max-width: 720px; }
+  .innhold.s-oppslag:not(.lesing) > div { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .innhold.s-oppslag:not(.lesing) > div > * { margin: 0 !important; height: 100%; }
+}
+@media (min-width: 1280px) {
+  #telefon {
+    grid-template-columns: 224px minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "meny topp bunn" "meny innhold bunn";
+  }
+  .bunnlinje.sidefelt {
+    width: 344px; overflow-y: auto; border-top: none; border-left: 1px solid var(--color-neutral-200);
+    background: #fff; padding: 22px 22px 28px;
+  }
+  .sidefelt h2 { font-family: var(--font-heading); font-weight: 400; font-size: 1.2rem; margin: 0 0 14px; }
+  .sidefelt .ark-tittel { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin-bottom: 6px; }
+  .sidefelt .nokkeltall { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .sidefelt .nokkeltall div { background: var(--color-neutral-100); border-radius: var(--radius-md); padding: 10px 12px; }
+  .sidefelt .nokkeltall b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .sidefelt .nokkeltall span { font-size: .78rem; color: var(--color-neutral-600); }
+  .regnskap-ark-flat .regnskap { grid-template-columns: 1fr; gap: 2px; }
+}
+/* Mus: vis hva som kan trykkes. Berøringsskjermer får ikke denne. */
+@media (hover: hover) and (min-width: 960px) {
+  .bunnmeny > button:hover:not(.paa) { background: var(--color-neutral-200); }
+  .valgkort:hover, .brodvalg:hover { border-color: var(--color-accent-300); }
+}
