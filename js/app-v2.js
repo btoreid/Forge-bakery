@@ -580,6 +580,12 @@ let _rendrer = false;
    endres noterer vi det trykte elementets plass i vinduet (via `data-anker`), og
    etter re-render justeres scrollen så SAMME element ligger der fingeren var.
    Vi bruker performance.now() i stedet for Date.now() så det er trygt overalt. */
+document.addEventListener('scroll', e => {
+  const luft = e.target.id === 'innhold' && e.target.querySelector(':scope > .rulleluft');
+  if (!luft) return;
+  const ledig = e.target.scrollHeight - e.target.clientHeight - e.target.scrollTop;
+  if (ledig > 0) { const nyH = luft.offsetHeight - ledig; if (nyH > 0) luft.style.height = nyH + 'px'; else luft.remove(); }
+}, true);
 let _anker = null;   // { id, top, tid }
 document.addEventListener('click', e => {
   const el = e.target && e.target.closest ? e.target.closest('[data-anker]') : null;
@@ -807,6 +813,17 @@ function renderInner() {
     class: 'btn btn-primary btn-full', style: 'margin:14px 0 4px',
     onClick: () => bytt(neste[0]) }, 'Videre: ' + neste[1] + ' ›'));
   innhold.scrollTop = scroll;
+  /* Ble innholdet kortere av trykket, og siden er rullet mot bunnen, klemmer
+     nettleseren rullingen, og alt hopper nedover. Tom plass nederst holder det
+     i ro. Noe av innholdet skal alltid synes, så siden aldri ser tom ut. */
+  if (scroll > innhold.scrollTop + 1) {
+    const syn = innhold.clientHeight, luft = h('div', { class: 'rulleluft', 'aria-hidden': 'true', style: 'height:' + (syn + scroll) + 'px' });
+    innhold.appendChild(luft);
+    innhold.scrollTop = scroll;
+    const ledig = innhold.scrollHeight - syn - innhold.scrollTop;
+    luft.style.height = Math.max(0, Math.min(syn + scroll - ledig, syn - 60)) + 'px';
+    innhold.scrollTop = scroll;
+  }
   /* Hold det trykte elementet i ro: fant vi et anker rett før denne renderen,
      flytt scrollen så elementet havner tilbake der det var da man traff det.
      Da glir ikke raden vekk selv om et kort dukker opp over den. */
@@ -2118,8 +2135,16 @@ function settTillegg(t, v) {
 }
 
 /* ---------- Forferment (2×2) ---------- */
+/* Valgene står i én spalte og forklaringen i den neste. Da kan teksten vokse
+   uten at knappen man trykket på, flytter seg (se nySpalte). */
+function valgOgForklaring(valg, forklaring) {
+  const wrap = h('div', null, valg);
+  nySpalte(wrap);
+  wrap.appendChild(forklaring);
+  return wrap;
+}
 function tegnForferment(r) {
-  const boks = kort('Forferment', null);
+  const boks = kort('Forferment', null), om = kort('Dette gjør valget', null);
   boks.appendChild(h('div', { class: 'rutenett', style: 'margin-top:6px' }, ...FF_TYPER.map(ff => {
     const valgt = (ff.id === 'ingen') ? !S.ff : (S.ff && S.ffType === ff.id);
     return h('button', { class: 'valgkort' + (valgt ? ' paa' : ''), style: 'min-height:78px;flex-direction:column;align-items:flex-start;gap:2px',
@@ -2139,26 +2164,26 @@ function tegnForferment(r) {
   if (S.ff && ff.id !== 'ingen' && r.forferment) {
     const f = r.forferment;
     boks.appendChild(tegnFfTemp(r, f));
-    boks.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:10px' },
+    om.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:10px' },
       'Tar ', h('b', null, fmt(f.pctMel, 0) + ' %'), ' av melet (', g0(f.mel), ') og modner ', h('b', null, fmtTimer(f.timer)),
       ' ved ', h('b', null, grader(f.temp, 0)), '. Gjærdosen i hoveddeigen faller, og løftet ', h('b', null, (r.loft.tap.ff >= 0 ? '+' : '') + fmt(r.loft.tap.ff, 1)), ' poeng.'));
-    boks.appendChild(h('div', { style: 'margin-top:10px' },
+    om.appendChild(h('div', { style: 'margin-top:10px' },
       tallrad('Mel', veiG(f.mel)), tallrad('Vann', veiG(f.vann)),
       // Et levain podes med starter, ikke med tørrgjær.
       f.kultur ? tallrad('Moden starter', veiG(f.starter)) : tallrad('Gjær (tørr)', veiG(f.gjaer)),
       tallrad('Modning', fmtTimer(f.timer) + ' ved ' + grader(f.temp, 0)), f.salt > 0.05 ? tallrad('Salt', veiG(f.salt)) : null));
-    if (!f.kultur && underVekt(f.gjaer)) boks.appendChild(h('div', { class: 'varsel' },
+    if (!f.kultur && underVekt(f.gjaer)) om.appendChild(h('div', { class: 'varsel' },
       'Gjærmengden (' + veiG(f.gjaer) + ') er for liten til å veies pålitelig på kjøkkenvekta di. Løs opp en større mengde i vann og bruk en andel — eller sett vekta til 0,1 g under Størrelse.'));
   } else if (ff.id === 'ingen') {
-    boks.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:10px' }, ff.hvorfor));
+    om.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:10px' }, ff.hvorfor));
   }
   // Fordeler / ulemper
   if (ff.plus && ff.minus) {
-    boks.appendChild(h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px' },
+    om.appendChild(h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px' },
       spalte('FORDELER', ff.plus, 'var(--color-accent-2-700)'),
       spalte('ULEMPER', ff.minus, 'var(--color-danger)')));
   }
-  return boks;
+  return valgOgForklaring(boks, om);
 }
 /* Autolyse som eget valg.
    Den lå som en setning under «Ingen forferment» («1 t autolyse i stedet»), og
@@ -2168,7 +2193,7 @@ function tegnForferment(r) {
 function tegnAutolyse(r) {
   const min = S.autolyseMin || 0;
   const paa = min > 0;
-  const boks = kort('Autolyse', null);
+  const boks = kort('Autolyse', null), om = kort('Dette gjør valget', null);
   boks.appendChild(h('div', { class: 'piller', style: 'margin-top:6px' },
     ...[[0, 'Av'], [30, '30 min'], [60, '1 time'], [120, '2 timer'], [180, '3 timer']].map(([v, navn]) =>
       h('button', { class: min === v ? 'paa' : '', onClick: () => { S.autolyseMin = v; oppdater(); } }, navn))));
@@ -2181,7 +2206,7 @@ function tegnAutolyse(r) {
     const a = r.autolyse || { elt: 1, loft: 1, absorpsjon: 0, metning: 0 };
     const utenAuto = regn(Object.assign({}, S, { autolyseMin: 0 }));
     const eltUten = S.eltMin || 13;
-    boks.appendChild(h('div', { style: 'margin-top:12px' },
+    om.appendChild(h('div', { style: 'margin-top:12px' },
       h('div', { class: 'felt-label', style: 'font-weight:800' }, 'Dette gjør ' + fmtTimer(min / 60) + ' autolyse'),
       tallrad('Elting du trenger', eltUten + ' → ' + r.eltMinAnbefalt + ' min'),
       tallrad('Løftindeks', utenAuto.loft.loft + ' → ' + r.loft.loft),
@@ -2190,20 +2215,20 @@ function tegnAutolyse(r) {
       // spørsmålet folk stiller: hva er forskjellen på 30 minutter og 2 timer?
       tallrad('Hydrering av melet', fmt((a.hydratert != null ? a.hydratert : a.metning) * 100, 0) + ' % ferdig'),
       tallrad('Enzymene (strekkbarhet)', fmt((a.proteolyse || 0) * 100, 0) + ' % ferdig')));
-    boks.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:8px' },
+    om.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:8px' },
       'Legger ', h('b', null, fmtTimer(min / 60)), ' til totaltiden. ',
       'De to virkningene går i hver sin fart, og det er derfor 30 minutter og 2 timer ikke er samme sak: ',
       h('b', null, 'hydreringen'), ' er nesten ferdig etter en halvtime — melet har drukket seg fullt, deigen er mykere og eltetiden kortere. ',
       h('b', null, 'Enzymene'), ' bruker timer: de klipper glutenet og gjør deigen tydelig mer strekkbar, og det er den forskjellen du kjenner mellom en halvtime og to timer. ',
       'Kort autolyse for lettere elting, lang for strekkbarhet — men ikke lenger enn melet tåler.'));
-    boks.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:8px' },
+    om.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:8px' },
       h('b', null, 'Gjærmengden endres ikke — og det er riktig. '),
       'Gjæren er ikke i deigen under autolysen, og hevetiden etterpå er den samme, så det er ingenting for gjæren å ta igjen. Det autolysen gir, er at melet er ferdig hydrert og glutenet delvis bygget FØR eltingen begynner. Amylasen frigjør samtidig litt maltose, som gir mer skorpefarge og mat til gjæren sent i hevingen.'));
   } else {
-    boks.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:10px' },
+    om.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:10px' },
       'Av. Mel, vann, salt og gjær blandes samtidig.'));
   }
-  boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
+  om.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
     'Autolyse er mel og vann alene, uten salt og gjær. Melet drikker seg fullt, og enzymene begynner å bryte ned proteinet — glutenet bygger seg selv, så du trenger kortere elting for samme nettverk. Saltet holdes utenfor fordi det strammer glutenet og bremser enzymene; gjæren fordi gjæringen ikke skal starte ennå.'));
   /* Begge samtidig ER meningsfullt, og det er verdt å si HVORDAN — ellers ser
      det ut som to overlappende måter å gjøre det samme på.
@@ -2211,12 +2236,12 @@ function tegnAutolyse(r) {
      RESTEN av melet og vannet, og bygger gluten uten gjæring. De rører ikke
      hverandre: forfermenten ankres til eltestart, autolysen ligger rett foran
      den. Klassisk baguettemetode er nettopp begge. */
-  if (paa && S.ff) boks.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:8px' },
+  if (paa && S.ff) om.appendChild(h('div', { class: 'konsekvens', style: 'margin-top:8px' },
     'Du har både forferment og autolyse på, og det henger sammen: forfermenten modnes for seg og gir smak, mens autolysen gjelder ',
     h('b', null, 'resten'), ' av melet og vannet og bygger gluten uten at gjæringen starter. Bland forfermenten inn først når autolysen er ferdig, sammen med salt og gjær. Det er den klassiske baguettemetoden.'));
-  if (min >= 180) boks.appendChild(h('div', { class: 'varsel fare' },
+  if (min >= 180) om.appendChild(h('div', { class: 'varsel fare' },
     'Over ~3 timer begynner proteasene å bryte ned mer enn de bygger, og deigen blir slapp og klissete. Med gjærdeig er 1–3 timer trygt — surdeig tåler langt mindre fordi lav pH vekker proteasene.'));
-  return boks;
+  return valgOgForklaring(boks, om);
 }
 
 /* Forfermentens temperatur — og hva den faktisk gjør.

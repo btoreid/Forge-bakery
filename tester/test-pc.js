@@ -24,7 +24,7 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
         ut: [...document.querySelectorAll('#telefon *')].some(e => { if (e.closest('#tidslinje')) return false; const k = e.getBoundingClientRect(); return k.width && (k.right > innerWidth + 1 || k.left < -1); }),
         n: document.querySelectorAll('#innhold .spalte').length,
         felt: !!document.querySelector('#bunnlinje.sidefelt'), meny: document.querySelectorAll('#bunnmeny > button').length }));
-      const venterSpalter = ['forferment', 'autolyse', 'logg', 'oppslag'].includes(id) ? 0 : spalter;
+      const venterSpalter = ['logg', 'oppslag'].includes(id) ? 0 : spalter;
       const venterFelt = felt && !['logg', 'innst', 'oppslag'].includes(id);
       if (r.ut || r.n !== venterSpalter || r.felt !== venterFelt || r.meny !== 7) galt.push([id, r]);
     }
@@ -41,6 +41,31 @@ const ok = (navn, v, mer) => { if (!v) feil++; console.log((v ? '✓ ' : '✗ ')
   await p.evaluate(() => { document.getElementById('innhold').scrollTop = 300; __FB.oppdater(); });
   const rull = () => p.evaluate(() => document.getElementById('innhold').scrollTop);
   ok('rullingen beholdes', await rull() === 300, await rull());
+
+  /* Det man trykker på, skal stå stille, også når teksten under vokser eller krymper. */
+  const hopp = [];
+  for (const [w, h] of [[390, 844], [960, 600], [1280, 720], [1536, 800], [1920, 1080]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(80);
+    for (const id of ['forferment', 'autolyse']) for (const rull of [0, 250]) {
+      const ut = await p.evaluate(([id, rull]) => {
+        const S = __FB.S, inn = document.getElementById('innhold'), ut = [];
+        const navn = e => e.textContent.replace(/\d/g, '').slice(0, 20);
+        for (const start of [{ ff: false, autolyseMin: 0 }, { ff: true, ffType: 'poolish', ffTemp: null, autolyseMin: 60 }, { ff: true, ffType: 'biga', ffTemp: 4, autolyseMin: 0 }]) {
+          for (let k = 0; ; k++) {
+            Object.assign(S, start, { skjerm: 'tid' }); __FB.oppdater(); S.skjerm = id; __FB.oppdater(); inn.scrollTop = rull;
+            const e = inn.querySelectorAll('.valgkort, .piller button')[k]; if (!e) break;
+            const f = e.getBoundingClientRect(), n = navn(e); e.click();
+            const flyttet = [...inn.querySelectorAll('.valgkort, .piller button')].filter(x => navn(x) === n).map(x => { const r = x.getBoundingClientRect(); return Math.abs(r.left - f.left) + Math.abs(r.top - f.top); });
+            if (!(Math.min(...flyttet) < 2)) ut.push([innerWidth, id, rull, n, flyttet]);
+          }
+        }
+        return ut;
+      }, [id, rull]);
+      hopp.push(...ut);
+    }
+  }
+  ok('valgene på Forferment og Autolyse står stille når man trykker', !hopp.length, hopp);
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(80);
 
   // Tidslinja: hele bredden øverst, menyen begynner under, samme klokkeslett som planen.
   await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); __FB.S.ferdigMs = d.getTime(); });   // over midnatt

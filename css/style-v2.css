@@ -1178,10 +1178,7 @@ body:has(> .side) { background: #f5ead8; }
   .spalte { min-width: 0; }
   .spalte > :first-child { margin-top: 0 !important; }
   .innhold > .btn-full { display: block; width: 320px; margin: 24px 0 4px !important; }
-  /* Ett langt kort eller en lang liste: spalter i selve teksten, ikke én bred linje. */
-  .innhold.s-forferment > .kort, .innhold.s-autolyse > .kort { columns: 24rem; column-gap: 32px; }
-  .innhold.s-forferment > .kort > *, .innhold.s-autolyse > .kort > * { break-inside: avoid; }
-
+  /* Lange lister: spalter i selve teksten, ikke én bred linje. */
   .innhold.lesing > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0 16px; align-items: start; }
   .innhold.lesing > div > :not(.kort) { grid-column: 1 / -1; }
   .innhold.lesing > div > button { justify-self: start; }

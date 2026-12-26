@@ -7,6 +7,16 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — Valgene står stille når man trykker
+
+**Forferment og Autolyse** lå i CSS-spalter som nettleseren balanserte på nytt når teksten vokste, så
+knappen man trykket på, kunne hoppe til naboen. Nå står valgene i én spalte og forklaringen i den
+neste (`valgOgForklaring`). **Alle skjermer:** ble innholdet kortere mens siden var rullet ned, hoppet
+alt nedover. `renderInner` legger nå tom plass nederst (`.rulleluft`), og den forsvinner når man ruller opp.
+Test: `test-pc.js` trykker på alle valgene i fem bredder.
+
+---
+
 ## 26.12.2026 — Kontobilde med meny, innstillinger, og åpne skjermer som oppdaterer seg
 
 **Kontobildet** (`tegnKontoknapp`, `tegnKontomeny`) står øverst til høyre på alle skjermer, og åpner
