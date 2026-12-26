@@ -7,6 +7,15 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 26.12.2026 — «Be om tilgang», og avslag sletter kontoen
+
+En ukjent konto sender ikke lenger søknad bare ved å logge inn: man trykker «Be om tilgang»
+(`beOmTilgang` i `js/sky.js`). Den som venter, kan slette kontoen sin. Avslag merker søknaden,
+og et skript på eierens Google-konto sletter kontoen og sender e-post om nye søknader.
+E-posten lenker til `#tilgang`, som åpner Logg med «Hvem har tilgang» slått ut. Se `FIREBASE.md`.
+
+---
+
 ## 26.12.2026 — Hentingen fra den gamle appen er fjernet
 
 Bjørn har hentet dataene sine, og ingen andre har brukt den gamle appen. `js/gammel.js`,

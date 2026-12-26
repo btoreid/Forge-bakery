@@ -25,9 +25,12 @@ service cloud.firestore {
     }
     match /foresporsler/{uid} {
       allow create: if google() && request.auth.uid == uid && !godkjent()
-        && request.resource.data.keys().hasOnly(['epost', 'navn', 'laget'])
+        && request.resource.data.keys().hasOnly(['epost', 'navn', 'laget', 'varslet']) && request.resource.data.get('varslet', false) == false
         && request.resource.data.epost == minEpost() && tekst(request.resource.data.navn, 100) && request.resource.data.laget is int;
-      allow read, delete: if admin();
+      allow read: if (google() && request.auth.uid == uid) || admin();
+      // Avslag merkes her. Skriptet på eierens konto (se FIREBASE.md) sletter så kontoen og søknaden.
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avslatt']) && request.resource.data.avslatt == true;
+      allow delete: if (google() && request.auth.uid == uid) || admin();
     }
     match /maskinkalibrering/{maskin} {
       allow read: if godkjent();
