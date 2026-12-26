@@ -4854,14 +4854,18 @@ function tegnKonto() {
     return boks;
   }
   if (!Sky.bruker()) {
-    const venter = st.tilstand === 'venter';
-    boks.appendChild(h('div', { style: 'font-weight:700;font-size:.95rem;margin-top:6px' }, venter ? 'Venter på godkjenning' : 'Fikk ikke sjekket tilgangen'));
+    const venter = st.tilstand === 'venter', stengt = st.tilstand === 'stengt', avslatt = st.tilstand === 'avslatt';
+    boks.appendChild(h('div', { style: 'font-weight:700;font-size:.95rem;margin-top:6px' }, venter ? 'Venter på godkjenning' : stengt ? 'Forge Bakery er bare for inviterte' : avslatt ? 'Du har ikke fått tilgang' : 'Fikk ikke sjekket tilgangen'));
     boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:4px' }, venter
-      ? 'Du er logget inn som ' + (st.epost || '') + '. Den som styrer appen, må slippe deg inn først. Forespørselen er sendt.'
-      : st.tekst));
+      ? 'Du er logget inn som ' + (st.epost || '') + '. Den som styrer appen, må slippe deg inn først. Søknaden er sendt.'
+      : stengt ? 'Du er logget inn som ' + (st.epost || '') + '. Ber du om tilgang, får den som styrer appen, navnet og e-postadressen din.'
+      : avslatt ? 'Søknaden er avslått. Kontoen din her slettes. Google-kontoen din røres ikke.' : st.tekst));
+    if (soknad.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, soknad.feil));
     boks.appendChild(h('div', { class: 'knapperad' },
-      h('button', { class: 'btn btn-primary', onClick: () => Sky.proevIgjen() }, 'Prøv igjen'),
+      stengt ? h('button', { class: 'btn btn-primary', disabled: soknad.jobber ? '' : null, onClick: beOmTilgang }, 'Be om tilgang')
+        : avslatt ? null : h('button', { class: 'btn btn-primary', onClick: () => Sky.proevIgjen() }, 'Prøv igjen'),
       h('button', { class: 'btn', onClick: () => Sky.loggUt() }, 'Bruk en annen konto')));
+    if (venter || stengt || avslatt) boks.appendChild(tegnSlettKonto(true));
     return boks;
   }
   const prikk = { synker: 'var(--color-accent-500)', feil: 'var(--color-danger)' }[st.tilstand] || 'var(--color-accent-2-500)';
@@ -4885,6 +4889,12 @@ function tegnKonto() {
   boks.appendChild(vilkaarslenker());
   return boks;
 }
+const soknad = { jobber: false, feil: null };
+async function beOmTilgang() {
+  soknad.jobber = true; soknad.feil = null; render();
+  const svar = await Sky.beOmTilgang();
+  soknad.jobber = false; soknad.feil = svar.feil || null; render();
+}
 async function synkNaa() {
   skyForm.synker = true; render();
   _harHentetNed = false;
@@ -4898,12 +4908,13 @@ const vilkaarslenker = () => h('div', { class: 'vilkaar' },
 
 /* ---------- Slette kontoen ---------- */
 const slettK = { aapen: false, jobber: null, feil: null };
-function tegnSlettKonto() {
+function tegnSlettKonto(utenTilgang) {
   const w = h('div', null, utfelling('Slett kontoen', slettK.aapen, () => { slettK.aapen = !slettK.aapen; slettK.feil = null; render(); }));
   if (!slettK.aapen) return w;
-  w.appendChild(h('div', { class: 'hjelpetekst' },
+  if (utenTilgang) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Kontoen din her og søknaden slettes. Google ber deg bekrefte at det er deg. Google-kontoen din røres ikke.'));
+  else w.appendChild(h('div', { class: 'hjelpetekst' },
     'Alt du har lagret i skyen slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre. Sikkerhetskopiene i skyen forsvinner av seg selv innen 30 dager.'));
-  w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
+  if (!utenTilgang) w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
   if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
   w.appendChild(h('div', { class: 'knapperad' },
     h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Behold kontoen'),
@@ -5026,6 +5037,16 @@ function blobTilData(blob) {
 
 /* ---------- Hvem har tilgang (bare for den som styrer appen) ---------- */
 async function hentFolk() { folk.data = await Sky.hentTilganger(); folk.feil = folk.data.feil || null; render(); }
+/* E-posten om en ny søknad lenker til #tilgang. Lista åpnes når det er klart at det er den som styrer appen som er innlogget. */
+async function visTilgang() {
+  if (location.hash !== '#tilgang' || !Sky.erAdmin()) return;
+  try { history.replaceState({ skjerm: 'logg' }, '', location.pathname + location.search); } catch (e) {}
+  folk.aapen = true;
+  bytt('logg');
+  await hentFolk();
+  const rad = document.querySelector('.folk');
+  if (rad) rad.scrollIntoView({ block: 'center' });
+}
 async function folkGjor(jobb) {
   folk.jobber = true; folk.feil = null; render();
   const svar = await jobb();
@@ -5039,7 +5060,7 @@ function tegnFolk() {
   const d = folk.data;
   if (!d) { w.appendChild(h('div', { class: 'hjelpetekst' }, 'Henter …')); return w; }
   const laas = folk.jobber ? '' : null;
-  (d.venter || []).forEach(p => w.appendChild(h('div', { class: 'folk' },
+  (d.venter || []).filter(p => !p.avslatt).forEach(p => w.appendChild(h('div', { class: 'folk' },
     h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, p.epost + ' vil inn')),
     h('button', { class: 'btn btn-primary', disabled: laas, onClick: () => folkGjor(() => Sky.giTilgang(p.epost, p.navn, p.id)) }, 'Slipp inn'),
     h('button', { class: 'btn', disabled: laas, onClick: () => folkGjor(() => Sky.avslaa(p.id)) }, 'Avslå'))));
@@ -5054,6 +5075,9 @@ function tegnFolk() {
       value: folk.epost, oninput: e => { folk.epost = e.target.value; } }),
     h('button', { class: 'btn', type: 'submit', disabled: laas }, 'Legg til')));
   w.appendChild(h('div', { class: 'hjelpetekst' }, 'Hver person har sin egen logg. Ingen ser bakene til andre.'));
+  const beholdt = (d.venter || []).filter(p => p.beholdt), slettes = (d.venter || []).filter(p => p.avslatt && !p.beholdt);
+  if (slettes.length) w.appendChild(h('div', { class: 'hjelpetekst' }, slettes.length + ' avslått. Kontoen slettes i løpet av noen minutter.'));
+  if (beholdt.length) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Avslått, men har bak fra før, så kontoen er ikke slettet: ' + beholdt.map(p => p.epost).join(', ')));
   if (folk.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, folk.feil));
   return w;
 }
@@ -5838,7 +5862,8 @@ function initTimere() {
 
 /* ---------- Start ---------- */
 if (typeof Sky !== 'undefined' && Sky.klar()) {
-  Sky.paaEndring(() => { render(); if (Sky.bruker()) synkVedInnlogging(); });
+  Sky.paaEndring(() => { render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang(); });
+  addEventListener('hashchange', visTilgang);
   Sky.paaForeldet(() => { _harHentetNed = false; synkVedInnlogging(); });
   /* Hentes appen fram igjen, sjekkes skyen på nytt.
      Uten dette skjedde nedhentingen bare ved oppstart, og en enhet som lå åpen

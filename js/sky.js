@@ -11,7 +11,7 @@
      brukere/{uid}/bak/{id}      ETT dokument per bak: json, endret, slettet
      maskinkalibrering/{maskin}  delte målinger
      tilgang/{epost}             hvem som får bruke appen ({admin, navn})
-     foresporsler/{uid}          noen har logget inn og venter på tilgang
+     foresporsler/{uid}          noen har bedt om tilgang ({epost, navn, laget, varslet, avslatt})
      varsler/{uid}               telefonene som skal varsles (bare serverkoden i varsel/ skriver)
      Storage: brukere/{uid}/{bilde}.jpg
 
@@ -33,7 +33,7 @@ const TILGANG_LAGER = 'forgebakery.v2.tilgang';
 
 let auth = null, db = null, lager = null;
 let konto = null;               // innlogget hos Google (kan mangle tilgang)
-let tilgang = null;             // null = ukjent | {ok, admin}
+let tilgang = null;             // null = ukjent | {ok, admin, sendt, avslatt}
 let sesjonSjekket = false;
 let sisteFeil = null;
 let synkStatus = 'av';          // av | klar | synker | lagret | feil
@@ -98,13 +98,14 @@ async function sjekkTilgang() {
   try {
     const d = await F.getDoc(F.doc(db, 'tilgang', epostId(konto.email)));
     if (!konto || konto.uid !== uid) return;
+    const f = d.exists() ? null : (await F.getDoc(F.doc(db, 'foresporsler', uid))).data();
+    if (!konto || konto.uid !== uid) return;
     sisteFeil = null;
-    tilgang = { ok: d.exists(), admin: d.exists() && d.data().admin === true };
+    tilgang = { ok: d.exists(), admin: d.exists() && d.data().admin === true, sendt: !!f, avslatt: !!(f && f.avslatt) };
     try {
       if (tilgang.ok) localStorage.setItem(TILGANG_LAGER, JSON.stringify({ uid, ok: true, admin: tilgang.admin }));
       else localStorage.removeItem(TILGANG_LAGER);
     } catch (e) {}
-    if (!tilgang.ok) meldInteresse();
   } catch (e) {
     /* Bare et vellykket oppslag kan ta tilgangen fra noen. Nettglipp og en
        midlertidig stengt sky skal ikke låse folk ute av sine egne data. */
@@ -112,11 +113,14 @@ async function sjekkTilgang() {
   }
   varsle();
 }
-async function meldInteresse() {
+async function beOmTilgang() {
+  if (!konto) return { feil: 'Du må være logget inn.' };
   try {
     await F.setDoc(F.doc(db, 'foresporsler', konto.uid),
-      { epost: epostId(konto.email), navn: String(konto.displayName || '').slice(0, 100), laget: Date.now() });
-  } catch (e) {}                    // finnes allerede, eller uten nett
+      { epost: epostId(konto.email), navn: String(konto.displayName || '').slice(0, 100), laget: Date.now(), varslet: false });
+  } catch (e) { return { feil: norsk(e) }; }
+  await sjekkTilgang();
+  return {};
 }
 async function proevIgjen() { sisteFeil = null; await sjekkTilgang(); }
 const erAdmin = () => !!(bruker() && tilgang.admin);
@@ -138,8 +142,9 @@ async function giTilgang(epost, navn, sporsmalId) {
     return {};
   } catch (e) { return { feil: norsk(e) }; }
 }
+/* Kontoen og søknaden slettes av skriptet på eierens konto, innen noen minutter. */
 async function avslaa(sporsmalId) {
-  try { await F.deleteDoc(F.doc(db, 'foresporsler', sporsmalId)); return {}; } catch (e) { return { feil: norsk(e) }; }
+  try { await F.setDoc(F.doc(db, 'foresporsler', sporsmalId), { avslatt: true }, { merge: true }); return {}; } catch (e) { return { feil: norsk(e) }; }
 }
 /* Dataene til personen røres ikke: får hen tilgang igjen, er alt der. */
 async function fjernTilgang(epost) {
@@ -152,7 +157,7 @@ async function fjernTilgang(epost) {
    sist: stopper det underveis, kan man prøve igjen. */
 async function slettKonto(si) {
   const u = auth && auth.currentUser;
-  if (!bruker() || !u) return { feil: 'Du må være logget inn.' };
+  if (!konto || !tilgang || !u) return { feil: 'Du må være logget inn.' };
   if (erAdmin()) return { feil: 'Den som styrer appen, kan ikke slette kontoen sin herfra.' };
   try {
     if (window.Sky._testBekreft) await window.Sky._testBekreft();
@@ -163,6 +168,12 @@ async function slettKonto(si) {
     }
     await u.getIdToken(true);
   } catch (e) { return { feil: norsk(e) }; }
+  /* Uten tilgang finnes det bare en søknad og selve kontoen. */
+  if (!tilgang.ok) {
+    try { si('Sletter kontoen …'); await F.deleteDoc(F.doc(db, 'foresporsler', u.uid)); await F.deleteUser(u); }
+    catch (e) { return { feil: norsk(e) + ' Prøv igjen.' }; }
+    return {};
+  }
   const uid = u.uid, bolker = async (liste, jobb) => { for (let i = 0; i < liste.length; i += 10) await Promise.all(liste.slice(i, i + 10).map(jobb)); };
   stoppKo(); if (paaGang) await paaGang;
   try {
@@ -174,6 +185,7 @@ async function slettKonto(si) {
     if (!window.Sky._testToken) try { if (localStorage.getItem('forgebakery.v2.varsel')) await F.deleteToken(F.getMessaging(fbApp)); } catch (e) {}
     try { localStorage.removeItem('forgebakery.v2.varsel'); } catch (e) {}
     await F.deleteDoc(innstRef());
+    await F.deleteDoc(F.doc(db, 'foresporsler', uid));
     await F.deleteDoc(F.doc(db, 'tilgang', epostId(u.email)));
     si('Sletter kontoen …');
     await F.deleteUser(u);
@@ -470,14 +482,14 @@ function bruker() {
 function status() {
   if (!auth) return { tilstand: 'ukonfigurert', tekst: 'Skyen er ikke tilgjengelig i denne nettleseren.' };
   if (!konto) return { tilstand: 'utlogget', tekst: 'Ikke innlogget.' };
-  if (!bruker()) return tilgang ? { tilstand: 'venter', tekst: 'Venter på godkjenning', epost: konto.email }
+  if (!bruker()) return tilgang ? { tilstand: tilgang.avslatt ? 'avslatt' : tilgang.sendt ? 'venter' : 'stengt', tekst: tilgang.sendt ? 'Venter på godkjenning' : 'Uten tilgang', epost: konto.email }
     : { tilstand: 'ukjent', tekst: sisteFeil || 'Sjekker tilgangen …', epost: konto.email };
   const t = { klar: 'Synkes til skyen', synker: 'Lagrer …', lagret: 'Lagret i skyen', feil: sisteFeil || 'Synken feilet.', av: 'Av' }[synkStatus];
   return { tilstand: synkStatus, tekst: t, epost: konto.email, navn: konto.displayName || '' };
 }
 
 window.Sky = {
-  klar: () => !!auth, bruker, status, erAdmin, proevIgjen,
+  klar: () => !!auth, bruker, status, erAdmin, proevIgjen, beOmTilgang,
   sesjonSjekket: () => sesjonSjekket,
   paaEndring: cb => lyttere.push(cb), paaForeldet: cb => foreldetLyttere.push(cb),
   loggInnGoogle, loggUt, slettKonto,

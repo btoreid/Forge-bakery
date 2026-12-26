@@ -40,6 +40,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('og ikke appen', await a.locator('#bunnmeny button').count() === 0);
   const g = await enhet();
   await inn(g, 'gjest', 'gjest@test.no', 'Gjest');
+  await g.waitForSelector('text=bare for inviterte');
+  ok('innloggingen alene sender ingen søknad', !(await liste('foresporsler')).length);
+  await g.click('button:has-text("Be om tilgang")');
   await g.waitForSelector('text=Venter på godkjenning');
   ok('ukjent konto slipper ikke inn', await g.locator('#bunnmeny button').count() === 0);
   ok('forespørselen er registrert', !!await vent(async () => (await liste('foresporsler')).length === 1));
@@ -119,6 +122,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('gjest skriver ikke, heller ikke hos seg selv', await kall(tG, 'PATCH', 'brukere/' + gjestUid, innst) === 403);
   ok('gjest gir ikke seg selv tilgang', await kall(tG, 'PATCH', 'tilgang/gjest@test.no', { admin: { booleanValue: false }, navn: { stringValue: '' }, lagt: { integerValue: '1' } }) === 403);
   ok('gjest ser ikke hvem som har tilgang', await kall(tG, 'GET', 'tilgang') === 403);
+  const soknad = 'foresporsler/' + gjestUid;
+  ok('gjest avslår ikke og endrer ikke søknaden', await kall(tG, 'PATCH', soknad + '?updateMask.fieldPaths=varslet', { varslet: { booleanValue: true } }) === 403);
+  ok('gjest ser bare sin egen søknad', await kall(tG, 'GET', soknad) === 200 && await kall(tG, 'GET', 'foresporsler') === 403);
   ok('uten innlogging: ingenting', (await fetch(FS + 'brukere/' + uid)).status === 403);
   ok('eieren kan ikke slette baket for godt', await kall(tA, 'DELETE', 'brukere/' + uid + '/bak/b1000000000002') === 403);
   ok('eieren kan ikke vekke en gravstein', await kall(tA, 'PATCH', 'brukere/' + uid + '/bak/b1000000000001', { json: { stringValue: '{}' }, endret: { integerValue: '9' }, slettet: { nullValue: null } }) === 403);
@@ -133,7 +139,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('gjest leser ikke andres bilder', (await fetch('http://127.0.0.1:9199/v0/b/' + PRO + '.appspot.com/o/' + encodeURIComponent('brukere/' + sti) + '?alt=media', { headers: { Authorization: 'Firebase ' + tG } })).status === 403);
 
   console.log('— Slippe inn og stenge ute —');
-  await a.click('button:has-text("Hvem har tilgang")');
+  await a.goto('about:blank'); await a.goto(B + '#tilgang');
+  ok('lenka i e-posten åpner lista', !!await vent(() => a.locator('.folk:has-text("gjest@test.no") button:has-text("Slipp inn")').isVisible()));
   await a.click('button:has-text("Slipp inn")');
   await vent(async () => (await liste('tilgang')).length === 2);
   await g.click('button:has-text("Prøv igjen")');
@@ -146,7 +153,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")'); await a.click('button:has-text("Bekreft")');
   ok('tilgangen er fjernet', !!await vent(async () => (await liste('tilgang')).length === 1));
   await g.reload();
-  ok('og gjesten er ute igjen', !!await vent(() => g.locator('text=Venter på godkjenning').count()));
+  ok('og gjesten er ute igjen', !!await vent(() => g.locator('text=bare for inviterte').count()));
 
   console.log('— Sikkerhetskopi inn —');
   const rot = process.env.FB_EKSPORT;
@@ -206,6 +213,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('ødelagt lenke gir beskjed', !!await vent(() => d.locator('text=Lenka er ufullstendig').count()));
   const ren = await S(d, () => __FB.rensOppskrift({ brotype: 'grovbrod', antall: 2, vekt: 1e9, hyd: 70, loggListe: [1], stekeProfil: '<img src=x>', heveplan: [{ navn: 'x', timer: 'a', miljo: 1 }] }));
   ok('ugyldige verdier slipper ikke inn', ren === null);
+
+  console.log('— Avslag, og sletting før godkjenning —');
+  const soker = async id => { const p = await enhet(); await inn(p, id, id + '@test.no', id); await p.click('button:has-text("Be om tilgang")'); await p.waitForSelector('text=Venter på godkjenning'); return p; };
+  const av = await soker('avslag'), an = await soker('angrer');
+  await a.goto('about:blank'); await a.goto(B + '#tilgang');
+  await a.click('.folk:has-text("avslag@test.no") button:has-text("Avslå")');
+  ok('avslaget er merket, og kontoen venter på sletting', !!await vent(() => a.locator('text=1 avslått').count()));
+  await av.click('button:has-text("Prøv igjen")');
+  ok('søkeren får vite det', !!await vent(() => av.locator('text=Du har ikke fått tilgang').count()));
+  await an.click('button:has-text("Slett kontoen")');
+  await S(an, () => { Sky._testBekreft = () => Sky._testInnlogging('angrer', 'angrer@test.no', 'angrer'); });
+  await an.click('button:has-text("Slett alt")');
+  ok('den som venter, kan slette kontoen og søknaden', !!await vent(async () => await an.locator('button:has-text("Logg inn med Google")').count() && !(await liste('foresporsler')).some(d => d.fields.epost.stringValue === 'angrer@test.no')));
 
   console.log('— Slette kontoen —');
   const k = await enhet();
