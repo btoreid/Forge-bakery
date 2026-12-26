@@ -1504,7 +1504,7 @@ function tegnDeigen(r) {
       h('div', { class: 'skyver-topp' }, verdiEl, merkeEl),
       // Taket kan ligge på 88 for en grov blanding. En skyver som stopper på 86
       // kan da ikke nå appens egen anbefaling.
-      h('input', { type: 'range', class: 'skyver', min: 62, max: 88, step: 0.5, value: S.hyd,
+      h('input', { type: 'range', class: 'skyver', 'aria-label': 'Vann i prosent av melet', min: 62, max: 88, step: 0.5, value: S.hyd,
         oninput: e => oppdaterLive(+e.target.value),
         onchange: e => { S.hyd = +e.target.value; oppdater(); } }),
       // Gramtallet er det man faktisk heller opp, og lå før bare som en bisetning
@@ -1564,7 +1564,7 @@ function tegnDeigen(r) {
     const saltMerkeEl = h('span', { class: 'skyver-klasse', style: 'background:' + sm0.bg + ';color:' + sm0.farge }, sm0.merke);
     const saltKort = kort('7 · Salt', 'saltPct',
       h('div', { class: 'skyver-topp' }, saltVerdiEl, saltMerkeEl),
-      h('input', { type: 'range', class: 'skyver', min: 1.4, max: 2.4, step: 0.1, value: saltN,
+      h('input', { type: 'range', class: 'skyver', 'aria-label': 'Salt i prosent av melet', min: 1.4, max: 2.4, step: 0.1, value: saltN,
         oninput: e => {
           const v = +e.target.value;
           saltVerdiEl.textContent = fmt(v, 1) + ' %';
@@ -3675,9 +3675,9 @@ function loggSkjema(r) {
     h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:4px' },
       h('div', { class: 'felt-label', style: 'flex:1' }, 'Karakter'),
       h('div', { class: 'stepper', style: 'width:170px' },
-        h('button', { onClick: () => { S.lgKar = Math.max(1, S.lgKar - 1); oppdater(); } }, '−'),
-        h('input', { type: 'text', inputmode: 'numeric', value: String(S.lgKar), onblur: e => { const v = parseInt(e.target.value); if (!isNaN(v)) S.lgKar = Math.min(10, Math.max(1, v)); oppdater(); } }),
-        h('button', { onClick: () => { S.lgKar = Math.min(10, S.lgKar + 1); oppdater(); } }, '+'))));
+        h('button', { onClick: () => { S.lgKar = Math.max(1, S.lgKar - 1); oppdater(); }, 'aria-label': 'Lavere karakter' }, '−'),
+        h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Karakter fra 1 til 10', value: String(S.lgKar), onblur: e => { const v = parseInt(e.target.value); if (!isNaN(v)) S.lgKar = Math.min(10, Math.max(1, v)); oppdater(); } }),
+        h('button', { onClick: () => { S.lgKar = Math.min(10, S.lgKar + 1); oppdater(); }, 'aria-label': 'Høyere karakter' }, '+'))));
   /* Lås oppskriften til DETTE baket. Deigen står og hever i timevis, og appen
      brukes gjerne i mellomtiden — til å prøve «hva om 80 % hydrering?» eller
      planlegge neste bak. Uten låsen lagret loggposten oppskriften slik appen

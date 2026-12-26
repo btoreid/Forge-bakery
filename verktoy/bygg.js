@@ -6,6 +6,7 @@ const FILER = ['index.html', 'personvern.html', 'vilkar.html', 'sw.js', 'manifes
   'icons', 'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js', 'js/sky.js', 'js/gammel.js', 'js/app-v2.js', 'js/start.js'];
 fs.rmSync(UT, { recursive: true, force: true });
 for (const f of FILER) fs.cpSync(path.join(ROT, f), path.join(UT, f), { recursive: true });
+fs.rmSync(path.join(UT, 'icons/kilde-ikon.png'), { force: true });   // råfila til ikonene, 850 kB ingen trenger
 let commit = process.env.GITHUB_SHA || '';
 try { commit = commit || execSync('git rev-parse HEAD', { cwd: ROT }).toString().trim(); } catch (e) {}
 const c = path.join(UT, 'js/config.js');
