@@ -511,7 +511,7 @@ window.Sky = {
   kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
   sjekkTilgang, hentNed, harNytt, lagreOpp, skyvNaa, slettede, ryddSlettede,
   lastOppBilde, lastNedBilde, slettBilder,
-  varselErUte: () => VARSEL_ER_UTE, varselStottes, varselToken, sendVarsel, glemVarsel
+  varselErUte: () => VARSEL_ER_UTE, varselStottes, varselToken, sendVarsel
 };
 init();
 })();

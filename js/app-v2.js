@@ -666,7 +666,6 @@ function tegnPort() {
   wrap.appendChild(h('div', { class: 'port-under' },
     'Regn ut deigen, følg hevingen og ta vare på hvert bak. Alt følger deg til alle enhetene dine.'));
   if (skyForm.slettet) wrap.appendChild(h('div', { class: 'varsel info', role: 'status' }, 'Kontoen og alt innholdet er slettet.'));
-  if (window.FB_FLYTTET) wrap.appendChild(h('div', { class: 'varsel info', role: 'status' }, 'Forge Bakery har fått ny adresse. Logg inn på nytt, så er bakene dine her.'));
   const konto = tegnKonto();
   if (konto) wrap.appendChild(konto);
   wrap.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:14px;text-align:center' },
@@ -6177,20 +6176,6 @@ async function sendVarsler() {
 }
 addEventListener('online', () => sjekkVarsler());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _varselUr) sendVarsler(); });
-
-/* Kan flytt.js sende denne enheten til den nye adressen? Svarer 'inn', 'ut' eller null (ikke ennå).
-   Med `gaa` meldes telefonen av varsler her, så den ikke ringer dobbelt når den meldes på igjen der. */
-window.FB_KAN_FLYTTE = async gaa => {
-  if (typeof Sky === 'undefined' || !Sky.klar() || !Sky.sesjonSjekket()) return null;
-  if (gaa) { await Promise.race([Sky.glemVarsel(), new Promise(f => setTimeout(f, 4000))]); return 'inn'; }
-  const bareHer = () => lesAnon().poster.length || (S.timere || []).length || alleBilder(S).some(x => x.b.data && !x.b.sti);
-  if (bareHer()) return null;
-  if (Sky.status().tilstand === 'utlogget') return (S.loggListe || []).length || lagretUid() ? null : 'ut';
-  if (!kanSynke() || S.varselPlan || _varselSender) return null;
-  lagre();
-  await Sky.skyvNaa(tilSky(S));
-  return Sky.status().tilstand === 'lagret' && !bareHer() ? 'inn' : null;
-};
 
 /* Kortet på Prosess: varsel på telefonen først, kalenderen som reserve. */
 const PC_VARSEL = 'Varslene kommer på denne PC-en så lenge nettleseren kjører. Slå dem på i appen på telefonen også, så får du dem der.';
