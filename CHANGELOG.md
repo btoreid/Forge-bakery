@@ -13,7 +13,8 @@ Farger, skrift og logo er nå de samme som i de andre Forge-appene: gull `#F9A80
 Outfit i titler og Inter i tekst. Verdiene ligger nederst i `css/style-v2.css`, oppå de gamle variablene.
 **Mørk visning** er ny. `js/tema.js` setter `data-tema` på `<html>` før siden tegnes. Velg under
 Innstillinger → Utseende (per enhet); uten valg følges enheten. Logoen er `icons/logo-lys.svg` og
-`icons/logo-mork.svg`, byttet med `--logo`. Appikonet er uendret. Regningen og oppskriftene er ikke rørt.
+`icons/logo-mork.svg`, byttet med `--logo`. Appikonet er byttet til den svarte ambolten på lys bunn
+(`icons/*-v3.png`, ferdige filer, ikke laget av `lag-ikoner.js`). `-v2` er beholdt for installerte apper. Regningen og oppskriftene er ikke rørt.
 
 ---
 
