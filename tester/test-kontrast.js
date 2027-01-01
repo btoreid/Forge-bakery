@@ -1,6 +1,6 @@
 /* Kontrast på alle skjermer, telefon og PC: tekst minst 4,5:1, rammer på knapper
    og felt minst 3:1, dempet tekst minst 7:1. Måles i nettleseren, på flatene
-   teksten faktisk står på. Kjør: http.server 8123 fra rota, så node test-kontrast.js */
+   teksten faktisk står på. Kjør: http.server 8123 fra rota, så node test-kontrast.js. FB_TEMA=mork måler mørk visning. */
 const { chromium } = require('playwright');
 const URL = process.env.FB_URL || 'http://localhost:8123/';
 const VISNINGER = ['brodet', 'deigen', 'forferment', 'autolyse', 'tid', 'prosess', 'logg', 'innst', 'oppslag'].map(i => [i, 'meny'])
@@ -35,7 +35,7 @@ function maal() {
 
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium' });
-  const p = await b.newPage();
+  const p = await b.newPage({ colorScheme: process.env.FB_TEMA === 'mork' ? 'dark' : 'light' });
   await p.addInitScript(() => { window.__FB_TEST_INGEN_PORT = true; });
   await p.goto(URL);
   let feil = 0;

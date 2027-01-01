@@ -7,6 +7,16 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 01.01.2027 — Felles Forge-stil, og mørk visning
+
+Farger, skrift og logo er nå de samme som i de andre Forge-appene: gull `#F9A800` med svart tekst på,
+Outfit i titler og Inter i tekst. Verdiene ligger nederst i `css/style-v2.css`, oppå de gamle variablene.
+**Mørk visning** er ny. `js/tema.js` setter `data-tema` på `<html>` før siden tegnes. Velg under
+Innstillinger → Utseende (per enhet); uten valg følges enheten. Logoen er `icons/logo-lys.svg` og
+`icons/logo-mork.svg`, byttet med `--logo`. Appikonet er uendret. Regningen og oppskriftene er ikke rørt.
+
+---
+
 ## 26.12.2026 — Valgene står stille når man trykker
 
 **Forferment og Autolyse** lå i CSS-spalter som nettleseren balanserte på nytt når teksten vokste, så
