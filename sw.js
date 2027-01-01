@@ -38,14 +38,14 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb15';
+const VERSJON = 'forgebakery-fb16';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 
 /* Filene HTML-en laster, og som derfor skal versjonsstemples. */
 const APPFILER = [
   'css/fonts.css', 'css/style-v2.css',
-  'js/flytt.js', 'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js',
+  'js/flytt.js', 'js/tema.js', 'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js',
   'js/sky.js', 'js/app-v2.js', 'js/start.js'
 ];
 
@@ -54,6 +54,7 @@ const SKALL = ['./', 'index.html',
   'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/maskable-512-v2.png', 'icons/apple-touch-icon-v2.png',
   'css/fonts/caprasimo-latin.woff2', 'css/fonts/caprasimo-latinext.woff2',
   'css/fonts/figtree-latin.woff2', 'css/fonts/figtree-latinext.woff2',
+  'css/fonts/outfit.woff2', 'css/fonts/inter.woff2', 'icons/logo-lys.svg', 'icons/logo-mork.svg',
   'manifest.webmanifest'].concat(APPFILER);
 
 /* Same-origin-henting med revalidering.

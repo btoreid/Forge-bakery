@@ -655,14 +655,14 @@ function venterPaaSesjon() {
    om hen må logge inn, og appen vet det heller ikke. */
 function tegnSplash() {
   return h('div', { class: 'port' },
-    h('div', { class: 'port-logo' }, h('img', { src: 'icons/icon-512-v2.png', alt: 'Forge Bakery', width: 132, height: 132 })),
-    h('h1', { class: 'port-tittel' }, 'Forge Bakery'),
+    h('div', { class: 'port-logo' }, h('div', { class: 'flogo', role: 'img', 'aria-label': 'Forge Bakery' })),
+    h('h1', { class: 'port-tittel', hidden: '' }, 'Forge Bakery'),
     h('div', { class: 'port-under' }, venter('Henter kontoen din …')));
 }
 function tegnPort() {
   const wrap = h('div', { class: 'port' });
-  wrap.appendChild(h('div', { class: 'port-logo' }, h('img', { src: 'icons/icon-512-v2.png', alt: 'Forge Bakery', width: 132, height: 132 })));
-  wrap.appendChild(h('h1', { class: 'port-tittel' }, 'Forge Bakery'));
+  wrap.appendChild(h('div', { class: 'port-logo' }, h('div', { class: 'flogo', role: 'img', 'aria-label': 'Forge Bakery' })));
+  wrap.appendChild(h('h1', { class: 'port-tittel', hidden: '' }, 'Forge Bakery'));
   wrap.appendChild(h('div', { class: 'port-under' },
     'Regn ut deigen, følg hevingen og ta vare på hvert bak. Alt følger deg til alle enhetene dine.'));
   if (skyForm.slettet) wrap.appendChild(h('div', { class: 'varsel info', role: 'status' }, 'Kontoen og alt innholdet er slettet.'));
@@ -924,6 +924,12 @@ function tegnInnstillinger() {
     if (_holdSkjerm && _wakeFeil) baking.appendChild(h('div', { class: 'varsel', role: 'status' }, 'Enheten tillot det ikke akkurat nå. Strømsparing kan være årsaken.'));
     baking.appendChild(h('div', { class: 'hjelpetekst' }, 'Gjelder denne enheten.'));
   } else baking.appendChild(h('div', { class: 'hjelpetekst' }, 'Denne nettleseren kan ikke holde skjermen på. Endre det i innstillingene på enheten.'));
+  const utseende = kort('Utseende', null);
+  utseende.appendChild(h('div', { class: 'temavalg', role: 'group', 'aria-label': 'Utseende' },
+    [['', 'Som enheten'], ['lys', 'Lyst'], ['mork', 'Mørkt']].map(([t, navn]) =>
+      h('button', { type: 'button', 'aria-pressed': Tema.valgt() === t ? 'true' : 'false', onClick: () => { Tema.velg(t); render(); } }, navn))));
+  utseende.appendChild(h('div', { class: 'hjelpetekst' }, 'Gjelder denne enheten.'));
+  wrap.appendChild(utseende);
   wrap.appendChild(baking);
   const konto = tegnKonto();
   if (konto) wrap.appendChild(konto);
@@ -2087,7 +2093,7 @@ function tilleggRad(t, r) {
     h('div', { style: 'display:flex;align-items:center;gap:4px;flex:0 0 auto' },
       h('input', { type: 'text', inputmode: 'decimal', 'aria-label': t.navn + ' gram',
         value: fmt(gramV, gramV > 0 && gramV < 10 ? 1 : 0),
-        style: 'width:60px;min-height:44px;text-align:center;font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--color-kant);border-radius:12px',
+        style: 'width:60px;min-height:44px;text-align:center;font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:var(--flate);border:1px solid var(--color-kant);border-radius:12px',
         onblur: e => { const v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.')); settTilleggGram(t, isNaN(v) ? 0 : v); } }),
       h('span', { style: 'font-size:.8rem;color:var(--color-neutral-600);font-weight:800' }, 'g'))));
   if (S.tilleggInfo === t.id) {
@@ -2622,8 +2628,8 @@ function grovKonsekvens(r) {
    kortets tilstand. */
 function saltMerke(v) {
   if (v >= 1.8 && v <= 2.0) return { merke: 'I SONEN', sone: 'gronn', bg: 'var(--color-accent-2-100)', farge: 'var(--color-accent-2-700)' };
-  if (v >= 1.6 && v <= 2.2) return { merke: 'UTENFOR SONEN', sone: 'gul', bg: '#f6ecd2', farge: '#7a5a12' };
-  return { merke: 'LANGT UTENFOR', sone: 'rod', bg: '#f6ddd6', farge: 'var(--color-danger)' };
+  if (v >= 1.6 && v <= 2.2) return { merke: 'UTENFOR SONEN', sone: 'gul', bg: 'var(--valgt)', farge: 'var(--gull-kant)' };
+  return { merke: 'LANGT UTENFOR', sone: 'rod', bg: 'var(--fare-bg)', farge: 'var(--color-danger)' };
 }
 /* Merkelappene måles MOT melblandingen, ikke mot faste tall.
    68/71/77/82 var absolutte, og på en grov blanding sa de «LØST» og «OVER TAKET»
@@ -3365,8 +3371,8 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
     const tekst = 'Elting ' + klAv(elt.fra) + '–' + klAv(elt.til), b = tekst.length * 4.7 + 10;
     const midt = (X(elt.fra) + X(elt.til)) / 2;
     const x = Math.min(Math.max(midt - b / 2, pad.l), pad.l + iW - b);
-    s += `<rect x="${n(x)}" y="${pad.t + 2}" width="${n(b)}" height="13" rx="6.5" fill="var(--color-accent-700)"/>`;
-    s += `<text x="${n(x + b / 2)}" y="${pad.t + 11.5}" fill="#fff" font-size="8.5" font-weight="800" text-anchor="middle">${tekst}</text>`;
+    s += `<rect x="${n(x)}" y="${pad.t + 2}" width="${n(b)}" height="13" rx="6.5" fill="var(--gull)"/>`;
+    s += `<text x="${n(x + b / 2)}" y="${pad.t + 11.5}" fill="#111" font-size="8.5" font-weight="800" text-anchor="middle">${tekst}</text>`;
   }
 
   const svg = document.createElementNS(NS, 'svg');
@@ -3444,7 +3450,7 @@ function tegnGrafStor() {
       ny('circle', { cx: a.x, cy: a.yTemp, r: 4, fill: 'var(--color-neutral-600)', stroke: '#fff', 'stroke-width': 1.5 });
       ny('circle', { cx: a.x, cy: a.yAndel, r: 4, fill: 'var(--color-accent-2-500)', stroke: '#fff', 'stroke-width': 1.5 });
     }
-    ny('rect', { x: bx, y: by, width: b, height: hoyde, rx: 7, fill: '#fff', stroke: 'var(--color-neutral-300)' });
+    ny('rect', { x: bx, y: by, width: b, height: hoyde, rx: 7, fill: 'var(--flate)', stroke: 'var(--color-neutral-300)' });
     a.linjer.forEach((l, i) => ny('text', { x: bx + 8, y: by + 15 + i * 14, 'font-size': 10.5, 'font-weight': i ? 600 : 800,
       fill: ['var(--color-text)', 'var(--color-neutral-700)', 'var(--color-accent-2-700)'][i] }, l));
   };
@@ -4073,13 +4079,13 @@ function stegKort(steg, status, ctx) {
   }
   const gjortNaa = stegGjort(steg.id);
   const pilleBg = status === 'I GANG'
-    ? (gjortNaa ? 'background:var(--color-accent-2-500);color:#fff' : 'background:var(--color-accent-2-100);color:var(--color-accent-2-700)')
+    ? (gjortNaa ? 'background:var(--color-accent-2-500);color:var(--pa-ok)' : 'background:var(--color-accent-2-100);color:var(--color-accent-2-700)')
     : 'background:var(--color-neutral-200);color:var(--color-neutral-700)';
   return h('div', { class: 'stegkort ' + (steg.tone || 'noytral') },
     h('div', { style: 'display:flex;align-items:center;padding:14px 16px 2px' },
       status ? h('span', { class: 'pille', style: pilleBg }, gjortNaa && status === 'I GANG' ? '✓ GJORT' : status) : null,
       h('span', { style: 'margin-left:auto;font-size:.76rem;color:var(--color-neutral-600);font-variant-numeric:tabular-nums' }, klokke(steg.tid) + ' · ' + fmtTimer(steg.varighet / 60))),
-    h('div', { style: 'font-family:var(--font-heading);font-size:1.3rem;line-height:1.15;padding:2px 16px 6px' }, steg.navn),
+    h('div', { style: 'font-family:var(--font-heading);font-weight:800;font-size:1.3rem;line-height:1.15;padding:2px 16px 6px' }, steg.navn),
     kropp);
 }
 
@@ -4417,7 +4423,7 @@ function loggPost(b, i) {
      nettopp den lange formen som gjør at man ser hvilken årstid baket var. */
   const kortEl = h('div', { class: 'kort' },
     h('div', { style: 'display:flex;align-items:baseline;gap:8px' },
-      h('span', { style: 'font-family:var(--font-heading);font-size:1.05rem;flex:1;min-width:0' }, b.navn || 'Uten navn'),
+      h('span', { style: 'font-family:var(--font-heading);font-weight:800;font-size:1.05rem;flex:1;min-width:0' }, b.navn || 'Uten navn'),
       h('span', { class: 'badge' }, b.kar + ' / 10')),
     h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:3px' }, loggDato(b)),
     h('div', { style: 'font-size:.8rem;color:var(--color-neutral-700);margin-top:4px;font-variant-numeric:tabular-nums' },
@@ -4726,7 +4732,7 @@ function tegnBildeVelger() {
   (S.lgBilder || []).forEach((b, i) => rad.appendChild(h('div', { style: 'position:relative' },
     h('img', { src: bildeSrc(b), alt: 'Bilde ' + (i + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-kant);display:block' }),
     h('button', { 'aria-label': 'Fjern bilde ' + (i + 1),
-      style: 'position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:999px;border:1px solid var(--color-kant);background:#fff;color:var(--color-danger);font-weight:800;line-height:1;cursor:pointer;padding:0',
+      style: 'position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:999px;border:1px solid var(--color-kant);background:var(--flate);color:var(--color-danger);font-weight:800;line-height:1;cursor:pointer;padding:0',
       onClick: () => { slettSkyBilde(b); S.lgBilder = (S.lgBilder || []).filter((_, j) => j !== i); oppdater(); } }, '×'))));
   if ((S.lgBilder || []).length < 3) {
     rad.appendChild(h('button', { class: 'bilde-ny', 'aria-label': 'Ta bilde', onClick: () => inpKam.click() }, kameraIkon(22)));
@@ -5170,7 +5176,7 @@ function oppslagSteking(r) {
     const aktiv = r.prof && r.prof.id === p.id;
     wrap.appendChild(h('div', { class: 'kort' + (erFavoritt('steking', p.id) ? ' fav' : '') },
       h('div', { style: 'display:flex;align-items:baseline;gap:8px' },
-        h('span', { style: 'font-family:var(--font-heading);font-size:1.02rem;flex:1' }, p.navn),
+        h('span', { style: 'font-family:var(--font-heading);font-weight:800;font-size:1.02rem;flex:1' }, p.navn),
         aktiv ? h('span', { class: 'badge' }, 'planen din') : null,
         favKnapp('steking', p.id, p.navn)),
       h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:2px' }, (p.vekt || '') + ' · ' + (p.hydrering || '')),
@@ -5195,7 +5201,7 @@ function oppslagUtstyr(r) {
     const brukt = S.utstyr === u.id;
     const kortEl = h('div', { class: 'kort' + (erFavoritt('utstyr', u.id) ? ' fav' : '') },
       h('div', { style: 'display:flex;align-items:baseline;gap:8px' },
-        h('span', { style: 'font-family:var(--font-heading);font-size:1.02rem;flex:1;min-width:0' }, u.navn),
+        h('span', { style: 'font-family:var(--font-heading);font-weight:800;font-size:1.02rem;flex:1;min-width:0' }, u.navn),
         brukt ? h('span', { class: 'badge' }, 'valgt nå') : null,
         favKnapp('utstyr', u.id, u.navn)),
       h('div', { style: 'margin-top:8px' },
