@@ -51,7 +51,7 @@ const APPFILER = [
 
 /* Appskallet: nok til at appen starter uten nett. */
 const SKALL = ['./', 'index.html',
-  'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/maskable-512-v2.png', 'icons/apple-touch-icon-v2.png',
+  'icons/icon-192-v3.png', 'icons/icon-512-v3.png', 'icons/maskable-512-v3.png', 'icons/apple-touch-icon-v3.png',
   'css/fonts/caprasimo-latin.woff2', 'css/fonts/caprasimo-latinext.woff2',
   'css/fonts/figtree-latin.woff2', 'css/fonts/figtree-latinext.woff2',
   'css/fonts/outfit.woff2', 'css/fonts/inter.woff2', 'icons/logo-lys.svg', 'icons/logo-mork.svg',
@@ -140,7 +140,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification('Forge Bakery', {
     body: d.tekst || 'Et steg i bakingen er klart.',
     tag: timer ? 'baketimer-' + d.id : 'steg-' + (d.id || ''),
-    icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png',
+    icon: 'icons/icon-192-v3.png', badge: 'icons/icon-192-v3.png',
     vibrate: [300, 120, 300, 120, 300], requireInteraction: true, renotify: !timer,
     timestamp: +d.tid || Date.now(),
     data: timer ? { timerId: d.id } : { stegId: d.type === 'steg' ? d.id : null }

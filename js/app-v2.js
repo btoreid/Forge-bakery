@@ -4923,7 +4923,7 @@ function tegnBackup() {
     'aria-label': 'Velg sikkerhetskopi', onchange: e => lesKopi(e.target.files && e.target.files[0]) });
   const boks = kort('Sikkerhetskopi', null);
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:6px' },
-    'Skyen tar egne kopier hver dag. Vil du ha en selv, får du alt i én fil, også bildene. Å hente inn en kopi legger til det som mangler, og sletter ingenting.'));
+    'Last ned alt i én fil, også bildene. Å hente inn en kopi legger til det som mangler, og sletter ingenting.'));
   boks.appendChild(h('div', { class: 'knapperad' },
     h('button', { class: 'btn', disabled: kopi.jobber ? '' : null, onClick: lastNedKopi }, kopi.jobber ? venter(kopi.jobber) : 'Last ned kopi'),
     h('button', { class: 'btn', disabled: kopi.jobber ? '' : null, onClick: () => inpFil.click() }, 'Hent inn kopi')));
@@ -5273,7 +5273,7 @@ function tegnKonto() {
       googleMerke(), skyForm.jobber ? venter('Venter på Google …') : 'Logg inn med Google'));
     if (skyForm.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, skyForm.feil));
     boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:10px' },
-      'Appen får se navnet og e-postadressen din, ikke noe annet fra Google-kontoen. Nye kontoer må godkjennes før de slipper inn.'));
+      'Nye kontoer må godkjennes før de slipper inn.'));
     boks.appendChild(vilkaarslenker());
     return boks;
   }
@@ -5335,7 +5335,7 @@ function tegnSlettKonto(utenTilgang) {
   if (!slettK.aapen) return w;
   if (utenTilgang) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Kontoen din her og søknaden slettes. Google ber deg bekrefte at det er deg. Google-kontoen din røres ikke.'));
   else w.appendChild(h('div', { class: 'hjelpetekst' },
-    'Alt du har lagret i skyen slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre. Sikkerhetskopiene i skyen forsvinner av seg selv innen 30 dager.'));
+    'Alt du har lagret i skyen slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre.'));
   if (!utenTilgang) w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
   if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
   w.appendChild(h('div', { class: 'knapperad' },
@@ -6005,7 +6005,7 @@ async function planleggVarsel(t) {
   try {
     await reg.showNotification('Forge Bakery', {
       tag: 'baketimer-' + t.id, body: t.navn,
-      icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png',
+      icon: 'icons/icon-192-v3.png', badge: 'icons/icon-192-v3.png',
       vibrate: [300, 120, 300, 120, 300], requireInteraction: true, renotify: true,
       showTrigger: new TimestampTrigger(t.slutt),
       data: { stegId: t.stegId || null, timerId: t.id }
@@ -6020,7 +6020,7 @@ async function visVarselNaa(t) {
   try {
     const reg = await navigator.serviceWorker.ready;
     await reg.showNotification('Forge Bakery', {
-      tag: 'baketimer-' + t.id, body: t.navn, icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png',
+      tag: 'baketimer-' + t.id, body: t.navn, icon: 'icons/icon-192-v3.png', badge: 'icons/icon-192-v3.png',
       vibrate: [300, 120, 300, 120, 300], requireInteraction: true,
       data: { stegId: t.stegId || null, timerId: t.id }
     });
