@@ -1,1 +1,1 @@
-[{ "origin": ["https://forge-bakery.web.app", "https://forge-bakery.firebaseapp.com"], "method": ["GET"], "responseHeader": ["Content-Type"], "maxAgeSeconds": 3600 }]
+[{ "origin": ["https://forge-bakery.web.app", "https://forge-bakery.firebaseapp.com", "https://bakery.forgeas.no"], "method": ["GET"], "responseHeader": ["Content-Type"], "maxAgeSeconds": 3600 }]
