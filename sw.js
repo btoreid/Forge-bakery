@@ -38,7 +38,7 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb16';
+const VERSJON = 'forgebakery-fb17';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 
@@ -54,7 +54,7 @@ const SKALL = ['./', 'index.html',
   'icons/icon-192-v3.png', 'icons/icon-512-v3.png', 'icons/maskable-512-v3.png', 'icons/apple-touch-icon-v3.png',
   'css/fonts/caprasimo-latin.woff2', 'css/fonts/caprasimo-latinext.woff2',
   'css/fonts/figtree-latin.woff2', 'css/fonts/figtree-latinext.woff2',
-  'css/fonts/outfit.woff2', 'css/fonts/inter.woff2', 'icons/logo-lys.svg', 'icons/logo-mork.svg',
+  'css/fonts/outfit.woff2', 'css/fonts/inter.woff2', 'icons/logo-lys.svg', 'icons/logo-mork.svg', 'icons/google-g.png',
   'manifest.webmanifest'].concat(APPFILER);
 
 /* Same-origin-henting med revalidering.

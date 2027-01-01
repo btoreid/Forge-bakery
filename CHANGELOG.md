@@ -7,6 +7,13 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 01.01.2027 — Samme vei inn som på forgeas.no, og invitasjon med lenke
+
+Forsiden, ventesiden og svaret ser ut som på forgeas.no (`helSide`, `tegnVenter` i `js/app-v2.js`). Forespørselen sendes når man logger inn.
+En lenke med `#inn=<kode>` slipper rett inn: `slippInn` → `Sky.medKode`, og `invitasjoner/{kode}` i `firestore.rules` teller og sjekker fristen.
+Egen side når lenken åpnes inne i Messenger og lignende, «Flere apper» i kontomenyen, og bilde og tekst når lenken deles.
+Logoen på innloggingssiden hadde bredde 0. Den er tilbake.
+
 ## 01.01.2027 — Felles Forge-stil, og mørk visning
 
 Farger, skrift og logo er nå de samme som i de andre Forge-appene: gull `#F9A800` med svart tekst på,
