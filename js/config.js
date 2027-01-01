@@ -2,7 +2,7 @@
    tilgang. Sikkerheten ligger i firestore.rules og storage.rules. */
 window.FB_CONFIG = {
   apiKey: 'AIzaSyBhdMZxaALbrnmf3y79722He7c7KHLYGik',
-  authDomain: 'forge-bakery.firebaseapp.com',
+  authDomain: 'bakery.forgeas.no',
   projectId: 'forge-bakery',
   storageBucket: 'forge-bakery.firebasestorage.app',
   messagingSenderId: '539437906249',
