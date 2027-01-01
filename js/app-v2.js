@@ -671,6 +671,7 @@ function tegnPort() {
   const k = husk('inn'), gammel = k && utlop(k) < Date.now();
   return helSide(
     ...(skyForm.slettet ? [h('div', { class: 'varsel info', role: 'status' }, 'Kontoen og alt innholdet er slettet.')] : []),
+    ...(window.FB_FLYTTET ? [h('div', { class: 'varsel info', role: 'status' }, 'Forge Bakery har fått ny adresse. Logg inn på nytt, så er bakene dine her.')] : []),
     ...(gammel ? [overskrift('Invitasjonen gjelder ikke lenger'), linje('Be om en ny, eller logg inn og be om tilgang.')]
       : [linje('Oppskrift, heving og bakeplan for brød.'), k ? h('div', { class: 'port-under' }, h('b', null, 'Bjørn har invitert deg.')) : null]),
     googleKnapp(),
@@ -6239,6 +6240,20 @@ async function sendVarsler() {
 }
 addEventListener('online', () => sjekkVarsler());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _varselUr) sendVarsler(); });
+
+/* Kan flytt.js sende denne enheten til den nye adressen? Svarer 'inn', 'ut' eller null (ikke ennå).
+   Med `gaa` meldes telefonen av varsler her, så den ikke ringer dobbelt når den meldes på igjen der. */
+window.FB_KAN_FLYTTE = async gaa => {
+  if (typeof Sky === 'undefined' || !Sky.klar() || !Sky.sesjonSjekket()) return null;
+  if (gaa) { await Promise.race([Sky.glemVarsel(), new Promise(f => setTimeout(f, 4000))]); return 'inn'; }
+  const bareHer = () => lesAnon().poster.length || (S.timere || []).length || alleBilder(S).some(x => x.b.data && !x.b.sti);
+  if (bareHer()) return null;
+  if (Sky.status().tilstand === 'utlogget') return (S.loggListe || []).length || lagretUid() ? null : 'ut';
+  if (!kanSynke() || S.varselPlan || _varselSender) return null;
+  lagre();
+  await Sky.skyvNaa(tilSky(S));
+  return Sky.status().tilstand === 'lagret' && !bareHer() ? 'inn' : null;
+};
 
 /* Kortet på Prosess: varsel på telefonen først, kalenderen som reserve. */
 const PC_VARSEL = 'Varslene kommer på denne PC-en så lenge nettleseren kjører. Slå dem på i appen på telefonen også, så får du dem der.';
