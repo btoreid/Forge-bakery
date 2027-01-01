@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, claude/project-thread-bzr6z3]
-    paths: ["index.html", "sw.js", "manifest.webmanifest", "css/**", "js/**", "icons/**", "verktoy/**", "*.rules", "firebase.json", ".github/workflows/deploy.yml"]
+    paths: ["index.html", "personvern.html", "vilkar.html", "sw.js", "manifest.webmanifest", "css/**", "js/**", "icons/**", "verktoy/**", "*.rules", "firebase.json", ".github/workflows/deploy.yml"]
 permissions:
   contents: read
   id-token: write
