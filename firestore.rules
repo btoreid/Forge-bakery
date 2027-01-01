@@ -13,7 +13,19 @@ service cloud.firestore {
     function slettesNaa() { return godkjent() && !admin() && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600; }
     function tekst(v, n) { return v is string && v.size() <= n; }
 
+    // Invitasjon til alle appene fra forgeas.no. Koden legges inn og fjernes av skriptet på eierens konto.
+    // Den som kan koden, legger seg selv inn én gang, og telleren går opp samtidig. Ti personer per kode og app.
+    match /invitasjoner/{k} {
+      allow get: if google();
+      allow update: if google() && !godkjent() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brukt'])
+        && request.resource.data.brukt == resource.data.brukt + 1 && request.resource.data.brukt <= 10 && resource.data.utlop > request.time.toMillis()
+        && getAfter(/databases/$(db)/documents/tilgang/$(minEpost())).data.inn == k;
+    }
     match /tilgang/{epost} {
+      function kode() { return /databases/$(db)/documents/invitasjoner/$(request.resource.data.inn); }
+      allow create: if google() && epost == minEpost() && request.resource.data.keys().hasOnly(['admin', 'navn', 'lagt', 'inn']) && request.resource.data.admin == false
+        && tekst(request.resource.data.navn, 100) && request.resource.data.lagt is int && request.resource.data.inn is string && request.resource.data.inn.matches('[0-9a-f]{32}')
+        && getAfter(kode()).data.brukt == get(kode()).data.brukt + 1;
       allow get: if (google() && epost == minEpost()) || admin();
       allow list: if admin();
       // En admin kan ikke lage flere admin-er eller endre seg selv, så en stjålet økt ikke kan låse ute eieren.
