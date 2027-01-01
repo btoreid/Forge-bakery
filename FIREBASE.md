@@ -1,6 +1,6 @@
 # Forge Bakery på Firebase
 
-Prosjekt `forge-bakery`, adresse https://forge-bakery.web.app. Den gamle utgaven (GitHub Pages fra `master` + Supabase, se `SUPABASE.md`) står urørt ved siden av.
+Prosjekt `forge-bakery`, adresse https://bakery.forgeas.no. `forge-bakery.web.app` sendes videre dit av `js/flytt.js` når alt på enheten er lagret i skyen. Den gamle utgaven (GitHub Pages fra `master` + Supabase, se `SUPABASE.md`) står urørt ved siden av.
 
 ## Slik henger det sammen
 - `js/sky.js` er det eneste laget som snakker med Firebase. Datamodellen står øverst i fila.
