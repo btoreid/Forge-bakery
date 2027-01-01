@@ -16,7 +16,7 @@ const REGION = 'europe-west1';
 // En sjettedels kjerne: selv om noen hamrer løs døgnet rundt, blir det rundt en dollar i døgnet.
 const FELLES = { region: REGION, memory: '256MiB', cpu: 'gcf_gen1', concurrency: 1, timeoutSeconds: 30, serviceAccount: 'varsel@' };
 
-exports.varselPlan = onCall({ ...FELLES, maxInstances: 2, cors: ['https://forge-bakery.web.app', 'https://forge-bakery.firebaseapp.com'] }, async req => {
+exports.varselPlan = onCall({ ...FELLES, maxInstances: 2, cors: ['https://forge-bakery.web.app', 'https://forge-bakery.firebaseapp.com', 'https://bakery.forgeas.no'] }, async req => {
   const t = req.auth && req.auth.token;
   try {
     return await planlegg(t && { uid: req.auth.uid, epost: t.email, bekreftet: t.email_verified === true, leverandor: t.firebase && t.firebase.sign_in_provider }, req.data, {
