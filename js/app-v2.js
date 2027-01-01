@@ -453,6 +453,7 @@ function ikonSvg(name) {
     innst: () => { P('M4 7h9'); P('M19 7h1'); C(16, 7, 2.5); P('M4 17h1'); P('M11 17h9'); C(8, 17, 2.5); },
     tilgang: () => { C(9, 8, 3.5); P('M2.5 20a6.5 6.5 0 0 1 13 0'); P('M16 4.8a3.5 3.5 0 0 1 0 6.4'); P('M18.5 14.5a6.5 6.5 0 0 1 3 5.5'); },
     person: () => { C(12, 8, 4); P('M4.5 20.5a7.5 7.5 0 0 1 15 0'); },
+    apper: () => { P('M4 4h6v6H4z'); P('M14 4h6v6h-6z'); P('M4 14h6v6H4z'); P('M14 14h6v6h-6z'); },
     vern: () => { P('M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z'); },
     ut: () => { P('M10 4H5v16h5'); P('M15 8l4 4-4 4'); P('M19 12H9'); },
     hake: () => { P('m5 12.8 4.6 4.6L19 8'); },
@@ -653,24 +654,89 @@ function venterPaaSesjon() {
 /* Nøytral splash mens økten sjekkes: merkevaren, ingen skjema.
    Den skal ikke si noe om innlogging i det hele tatt — brukeren vet ennå ikke
    om hen må logge inn, og appen vet det heller ikke. */
-function tegnSplash() {
-  return h('div', { class: 'port' },
-    h('div', { class: 'port-logo' }, h('div', { class: 'flogo', role: 'img', 'aria-label': 'Forge Bakery' })),
-    h('h1', { class: 'port-tittel', hidden: '' }, 'Forge Bakery'),
-    h('div', { class: 'port-under' }, venter('Henter kontoen din …')));
+function tegnSplash() { return helSide(h('div', { class: 'port-under' }, venter('Henter kontoen din …'))); }
+/* Forsiden, ventesiden og svaret: samme oppsett som på forgeas.no. */
+function helSide(...barn) {
+  return h('div', { class: 'port hel' },
+    h('div', { class: 'port-midt' },
+      h('div', { class: 'port-logo' }, h('div', { class: 'flogo', role: 'img', 'aria-label': 'Forge Bakery' })), ...barn),
+    h('footer', null, h('span', null, '© ' + new Date().getFullYear() + ' Forge AS'),
+      h('a', { href: 'personvern.html' }, 'Personvern'), h('a', { href: 'vilkar.html' }, 'Vilkår')));
 }
+const overskrift = t => h('h1', { class: 'port-tittel' }, t), linje = t => h('div', { class: 'port-under' }, t);
 function tegnPort() {
-  const wrap = h('div', { class: 'port' });
-  wrap.appendChild(h('div', { class: 'port-logo' }, h('div', { class: 'flogo', role: 'img', 'aria-label': 'Forge Bakery' })));
-  wrap.appendChild(h('h1', { class: 'port-tittel', hidden: '' }, 'Forge Bakery'));
-  wrap.appendChild(h('div', { class: 'port-under' },
-    'Regn ut deigen, følg hevingen og ta vare på hvert bak. Alt følger deg til alle enhetene dine.'));
-  if (skyForm.slettet) wrap.appendChild(h('div', { class: 'varsel info', role: 'status' }, 'Kontoen og alt innholdet er slettet.'));
-  const konto = tegnKonto();
-  if (konto) wrap.appendChild(konto);
-  wrap.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:14px;text-align:center' },
-    'Første gang trenger du nett. Etterpå virker appen offline.'));
-  return wrap;
+  const st = Sky.status();
+  if (st.tilstand !== 'utlogget') return helSide(...tegnVenter(st));
+  if (INNI) return helSide(...tegnInni());
+  const k = husk('inn'), gammel = k && utlop(k) < Date.now();
+  return helSide(
+    ...(skyForm.slettet ? [h('div', { class: 'varsel info', role: 'status' }, 'Kontoen og alt innholdet er slettet.')] : []),
+    ...(gammel ? [overskrift('Invitasjonen gjelder ikke lenger'), linje('Be om en ny, eller logg inn og be om tilgang.')]
+      : [linje('Oppskrift, heving og bakeplan for brød.'), k ? h('div', { class: 'port-under' }, h('b', null, 'Bjørn har invitert deg.')) : null]),
+    googleKnapp(),
+    skyForm.feil ? h('div', { class: 'varsel fare', role: 'alert' }, skyForm.feil) : null,
+    k ? null : h('div', { class: 'port-under liten' }, 'Ny her? Når du logger inn, ber du om tilgang.'));
+}
+
+/* ---------- Invitasjon, venting og svar ----------
+   Lenken fra forgeas.no er #inn=kode. De åtte første tegnene er utløpet.
+     inn   koden til den er brukt
+     sok   innloggingen skal be om tilgang av seg selv
+     nei   kontoen som fikk nei, så svaret står også etter at den er slettet */
+const husk = (k, v) => { const n = 'forgebakery.' + k; try { if (v === undefined) return localStorage.getItem(n) || ''; if (v) localStorage.setItem(n, v); else localStorage.removeItem(n); } catch (e) {} return ''; };
+const utlop = k => parseInt(k.slice(0, 8), 16) * 1000;
+/* Google slipper ikke inn fra nettleseren inne i Messenger, Instagram og lignende. */
+const INNI = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Snapchat|musical_ly|TikTok|LinkedInApp|\bLine\/|; wv\)/i.test(navigator.userAgent);
+function lesInvitasjon() {
+  const m = /^#inn=([0-9a-f]{32})$/.exec(location.hash);
+  if (!m) return;
+  husk('inn', m[1]);
+  if (!INNI) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+}
+lesInvitasjon();
+addEventListener('hashchange', () => { lesInvitasjon(); if (typeof Sky !== 'undefined' && Sky.klar()) { slippInn(); render(); } });
+let _slipper = false;
+/* Kalles når tilgangen er sjekket: bruker koden fra lenken, eller sender forespørselen. */
+async function slippInn() {
+  const st = Sky.status(), k = husk('inn');
+  if (Sky.bruker()) { husk('inn', ''); husk('sok', ''); return; }
+  if (st.tilstand === 'avslatt') { husk('nei', st.uid); husk('sok', ''); return; }
+  if (_slipper || !/^(stengt|venter)$/.test(st.tilstand) || husk('nei') === st.uid) return;
+  if (k) {
+    _slipper = true;
+    const svar = await Sky.medKode(k);
+    _slipper = false;
+    /* En helt fersk kode kan være på vei til databasen. Uten nett prøves den også igjen. */
+    if (svar.feil && (!svar.ugyldig || utlop(k) - 14 * 864e5 > Date.now() - 18e4)) { setTimeout(slippInn, 5000); return; }
+    if (svar.feil && husk('inn') === k) husk('inn', '');
+    render(); slippInn(); return;
+  }
+  if (st.tilstand === 'venter') { husk('sok', ''); return; }
+  if (husk('sok') && !soknad.jobber && !soknad.feil) beOmTilgang();
+}
+function annenKonto() { ['inn', 'sok', 'nei'].forEach(k => husk(k, '')); soknad.feil = null; Sky.loggUt(); }
+function tegnVenter(st) {
+  const knapp = (navn, gjor, type) => h('button', { class: type || 'btn', disabled: soknad.jobber ? '' : null, onClick: gjor }, navn);
+  const annen = knapp('Bruk en annen konto', annenKonto), feil = soknad.feil ? h('div', { class: 'varsel fare', role: 'alert' }, soknad.feil) : null;
+  if (st.tilstand === 'avslatt' || husk('nei') === st.uid) return [overskrift('Du fikk ikke tilgang'), linje('Kontoen din hos Forge slettes. Google-kontoen din røres ikke.'), annen];
+  if (st.tilstand === 'stengt' && husk('inn')) return [linje(venter('Åpner …'))];
+  if (st.tilstand === 'venter' || (st.tilstand === 'stengt' && husk('sok') && !soknad.feil))
+    return [overskrift('Venter på svar'), linje('Forespørselen er sendt fra ' + (st.epost || '') + '. Siden åpner seg når du er godkjent.'), annen, knapp('Slett forespørselen', trekkSoknad, 'btn-ghost'), feil];
+  if (st.tilstand === 'stengt') return [overskrift('Forge Bakery er bare for inviterte'), linje('Du er logget inn som ' + (st.epost || '') + '. Ber du om tilgang, får den som styrer appen, navnet og e-postadressen din.'),
+    knapp('Be om tilgang', beOmTilgang, 'btn btn-primary'), annen, feil];
+  return [overskrift('Fikk ikke sjekket tilgangen'), linje(st.tekst), knapp('Prøv igjen', () => Sky.proevIgjen(), 'btn btn-primary'), annen];
+}
+async function trekkSoknad() {
+  soknad.jobber = true; soknad.feil = null; husk('sok', ''); render();
+  const svar = await Sky.trekk();
+  soknad.jobber = false; soknad.feil = svar.feil || null; render();
+}
+function tegnInni() {
+  const u = location.href, si = h('div', { class: 'port-under', role: 'status' });
+  return [overskrift('Åpne i nettleseren'), linje('Innloggingen virker ikke inne i Messenger og lignende apper.'),
+    /Android/i.test(navigator.userAgent) ? h('a', { class: 'btn btn-primary', href: u.replace(/^https?:/, 'intent:') + (u.includes('#') ? '' : '#') + '#Intent;scheme=https;end' }, 'Åpne i nettleseren')
+      : linje('Trykk på menyen (⋯) og velg «Åpne i nettleser».'),
+    h('button', { class: 'btn-ghost', onClick: async () => { try { await navigator.clipboard.writeText(u); si.textContent = 'Kopiert. Lim den inn i Chrome eller Safari.'; } catch (e) { si.textContent = u; } } }, 'Kopier lenken'), si];
 }
 
 /* ---------- PC ----------
@@ -737,6 +803,7 @@ function renderInner() {
   if (_delt || venterPaaSesjon() || skalKreveInnlogging()) {
     byId('topp').replaceChildren(); settTidslinje(null);
     byId('innhold').replaceChildren(_delt ? tegnDelt() : venterPaaSesjon() ? tegnSplash() : tegnPort());
+    document.body.classList.toggle('hel', !_delt);
     byId('bunnlinje').replaceChildren();
     byId('bunnlinje').className = 'bunnlinje';
     byId('bunnmeny').replaceChildren();
@@ -756,10 +823,12 @@ function renderInner() {
   if (oppsett || venterPaaForsteSvar()) {
     byId('topp').replaceChildren(); settTidslinje(null);
     byId('innhold').replaceChildren(oppsett ? tegnOppsett() : tegnSplash());
+    document.body.classList.toggle('hel', !oppsett);
     byId('bunnlinje').replaceChildren(); byId('bunnlinje').className = 'bunnlinje';
     byId('bunnmeny').replaceChildren(); fjernBakteppe();
     return;
   }
+  document.body.classList.remove('hel');
   const r = regn(S);
   const K = kjede(S, r, S.ferdigMs != null ? S.ferdigMs : standardFerdig());
   if (S.skjerm === 'tilgang' && !(typeof Sky !== 'undefined' && Sky.erAdmin())) S.skjerm = 'innst';
@@ -900,6 +969,7 @@ function tegnKontomeny() {
     rad('logg', 'Bakelogg', S.loggListe.length ? antall(S.loggListe.length, 'bak', 'bak') : null, til('logg')),
     rad('innst', 'Innstillinger', null, til('innst')),
     b && Sky.erAdmin() ? rad('tilgang', 'Hvem har tilgang', n ? antall(n, 'ny søknad', 'nye søknader') : null, til('tilgang')) : null,
+    b ? rad('apper', 'Flere apper', null, () => { location.href = 'https://forgeas.no/'; }) : null,
     rad('vern', 'Personvern', null, () => { location.href = 'personvern.html'; }),
     b ? rad('ut', 'Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);
   const r = knapp.getBoundingClientRect(), t = byId('telefon').getBoundingClientRect();
@@ -5257,7 +5327,10 @@ function googleMerke() {
   s.innerHTML = '<img src="icons/google-g.png" width="20" height="20" alt="">';
   return s;
 }
+const googleKnapp = () => h('button', { class: 'btn btn-full g-knapp', disabled: skyForm.jobber ? '' : null, onClick: loggInnMedGoogle },
+  googleMerke(), skyForm.jobber ? venter('Venter på Google …') : 'Logg inn med Google');
 async function loggInnMedGoogle() {
+  husk('sok', '1'); husk('nei', ''); soknad.feil = null;
   skyForm.feil = null; skyForm.jobber = true; render();
   const svar = await Sky.loggInnGoogle();
   skyForm.jobber = false; skyForm.feil = svar.feil || null;
@@ -5268,29 +5341,13 @@ function tegnKonto() {
   const st = Sky.status();
   const boks = kort('Konto og sky', null);
   if (st.tilstand === 'utlogget') {
-    boks.appendChild(h('button', { class: 'btn btn-full g-knapp', disabled: skyForm.jobber ? '' : null, onClick: loggInnMedGoogle },
-      googleMerke(), skyForm.jobber ? venter('Venter på Google …') : 'Logg inn med Google'));
+    boks.appendChild(googleKnapp());
     if (skyForm.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, skyForm.feil));
-    boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:10px' },
-      'Nye kontoer må godkjennes før de slipper inn.'));
+    boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:10px' }, 'Ny her? Når du logger inn, ber du om tilgang.'));
     boks.appendChild(vilkaarslenker());
     return boks;
   }
-  if (!Sky.bruker()) {
-    const venter = st.tilstand === 'venter', stengt = st.tilstand === 'stengt', avslatt = st.tilstand === 'avslatt';
-    boks.appendChild(h('div', { style: 'font-weight:700;font-size:.95rem;margin-top:6px' }, venter ? 'Venter på godkjenning' : stengt ? 'Forge Bakery er bare for inviterte' : avslatt ? 'Du har ikke fått tilgang' : 'Fikk ikke sjekket tilgangen'));
-    boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:4px' }, venter
-      ? 'Du er logget inn som ' + (st.epost || '') + '. Den som styrer appen, må slippe deg inn først. Søknaden er sendt.'
-      : stengt ? 'Du er logget inn som ' + (st.epost || '') + '. Ber du om tilgang, får den som styrer appen, navnet og e-postadressen din.'
-      : avslatt ? 'Søknaden er avslått. Kontoen din her slettes. Google-kontoen din røres ikke.' : st.tekst));
-    if (soknad.feil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, soknad.feil));
-    boks.appendChild(h('div', { class: 'knapperad' },
-      stengt ? h('button', { class: 'btn btn-primary', disabled: soknad.jobber ? '' : null, onClick: beOmTilgang }, soknad.jobber ? venter('Sender …') : 'Be om tilgang')
-        : avslatt ? null : h('button', { class: 'btn btn-primary', onClick: () => Sky.proevIgjen() }, 'Prøv igjen'),
-      h('button', { class: 'btn', onClick: () => Sky.loggUt() }, 'Bruk en annen konto')));
-    if (venter || stengt || avslatt) boks.appendChild(tegnSlettKonto(true));
-    return boks;
-  }
+  if (!Sky.bruker()) { boks.append(h('div', { class: 'port' }, ...tegnVenter(st))); return boks; }
   const prikk = { synker: 'var(--color-accent-500)', feil: 'var(--color-danger)' }[st.tilstand] || 'var(--color-accent-2-500)';
   boks.appendChild(h('div', { style: 'display:flex;align-items:center;gap:10px;margin-top:6px' },
     h('span', { style: 'width:10px;height:10px;border-radius:999px;flex:0 0 10px;background:' + prikk }),
@@ -5329,13 +5386,12 @@ const vilkaarslenker = () => h('div', { class: 'vilkaar' },
 
 /* ---------- Slette kontoen ---------- */
 const slettK = { aapen: false, jobber: null, feil: null };
-function tegnSlettKonto(utenTilgang) {
+function tegnSlettKonto() {
   const w = h('div', null, utfelling('Slett kontoen', slettK.aapen, () => { slettK.aapen = !slettK.aapen; slettK.feil = null; render(); }));
   if (!slettK.aapen) return w;
-  if (utenTilgang) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Kontoen din her og søknaden slettes. Google ber deg bekrefte at det er deg. Google-kontoen din røres ikke.'));
-  else w.appendChild(h('div', { class: 'hjelpetekst' },
+  w.appendChild(h('div', { class: 'hjelpetekst' },
     'Alt du har lagret i skyen slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre.'));
-  if (!utenTilgang) w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
+  w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
   if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
   w.appendChild(h('div', { class: 'knapperad' },
     h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Behold kontoen'),
@@ -5378,6 +5434,7 @@ function tegnOppsett() {
     h('div', { class: 'oppsett-valg' }, ...valg.map(([id, navn]) =>
       h('button', { class: v[felt] === id ? 'paa' : '', 'aria-pressed': v[felt] === id ? 'true' : 'false', onClick: () => { v[felt] = id; render(); } }, navn))),
     hjelp ? h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, hjelp) : null);
+  const fornavn = ((Sky.bruker() || {}).navn || '').split(' ')[0];
   const ferdig = brukSvar => {
     if (brukSvar) {
       Object.assign(S, v, { eltMin: { hand: 20, planet: 8, spiral: 10 }[v.maskin] });
@@ -5387,7 +5444,7 @@ function tegnOppsett() {
     S.kjokkenOk = true; S.skjerm = 'brodet'; _nullstillScroll = true; oppdater();
   };
   return h('div', { class: 'oppsett' },
-    h('h1', { class: 'port-tittel' }, 'Kjøkkenet ditt'),
+    h('h1', { class: 'port-tittel' }, 'Velkommen' + (fornavn ? ', ' + fornavn : '')),
     h('div', { class: 'oppsett-under' }, 'Fire svar, så regner appen ut vann, gjær, tider og ovn for deg. Alt kan endres senere.'),
     gruppe('Hvor mange brød baker du?', 'antall', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], 'Hvert på 800 g.'),
     gruppe('Hva elter du med?', 'maskin', [['hand', 'For hånd'], ['planet', 'Kjøkkenmaskin'], ['spiral', 'Spiralmikser']], 'Maskinen varmer deigen, så den avgjør hvor kaldt vannet skal være.'),
@@ -6306,7 +6363,7 @@ function initTimere() {
 if (typeof Sky !== 'undefined' && Sky.klar()) {
   let folkFor = null;               // prikken på kontobildet: søknadene hentes én gang per innlogging, og når appen hentes fram
   Sky.paaEndring(() => {
-    render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang();
+    slippInn(); render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang();
     const styrer = Sky.erAdmin() ? Sky.bruker().id : null;
     if (styrer !== folkFor) { folkFor = styrer; folk.data = null; if (styrer) hentFolk(); }
   });

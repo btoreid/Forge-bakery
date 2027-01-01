@@ -20,15 +20,18 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await fetch(FS + 'tilgang?documentId=eier@test.no', { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: true }, navn: { stringValue: 'Eier' }, lagt: { integerValue: '1' } } }) });
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const jsFeil = [];
-  const enhet = async () => {
+  const bilde = (p, n) => process.env.UT ? p.screenshot({ path: process.env.UT + '/b-' + n + '.png' }) : null;
+  const enhet = async (sti = '') => {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await c.addInitScript(() => { window.__FB_EMULATOR = true; });
     const p = await c.newPage();
     p.on('pageerror', e => jsFeil.push(String(e)));
-    await p.goto(B); await p.waitForSelector('.port');
+    await p.goto(B + sti); await p.waitForSelector('.port');
     return p;
   };
   const inn = (p, id, epost, navn) => p.evaluate(a => Sky._testInnlogging(...a), [id, epost, navn]);
+  /* Som en bruker: knappen på forsiden, uten Googles vindu. */
+  const trykkInn = async (p, id) => { await S(p, id => { Sky.loggInnGoogle = async () => { await Sky._testInnlogging(id, id + '@test.no', id); return {}; }; }, id); await p.click('button:has-text("Logg inn med Google")'); };
   const meny = async (p, navn) => { await p.click('#kontoknapp'); await p.click('.km-rad:has-text("' + navn + '")'); };
   const logg = p => meny(p, 'Bakelogg'), valg = p => meny(p, 'Innstillinger');
   const ro = p => vent(() => p.evaluate(() => Sky.status().tilstand === 'lagret' || Sky.status().tilstand === 'klar'));
@@ -42,13 +45,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   const g = await enhet();
   await inn(g, 'gjest', 'gjest@test.no', 'Gjest');
   await g.waitForSelector('text=bare for inviterte');
-  ok('innloggingen alene sender ingen søknad', !(await liste('foresporsler')).length);
+  ok('uten trykk på forsiden sendes ingen forespørsel', !(await liste('foresporsler')).length);
   await g.click('button:has-text("Be om tilgang")');
-  await g.waitForSelector('text=Venter på godkjenning');
+  await g.waitForSelector('text=Venter på svar');
   ok('ukjent konto slipper ikke inn', await g.locator('#bunnmeny > button').count() === 0);
   ok('forespørselen er registrert', !!await vent(async () => (await liste('foresporsler')).length === 1));
   await inn(a, 'eier', 'Eier@test.no', 'Eier');
-  ok('godkjent konto kommer inn, og blir spurt om kjøkkenet', !!await vent(() => a.locator('h1:has-text("Kjøkkenet ditt")').count()));
+  ok('godkjent konto kommer inn, og blir spurt om kjøkkenet', !!await vent(() => a.locator('h1:has-text("Velkommen, Eier")').count()));
   for (const v of ['3', 'For hånd', 'Bakestein', 'Avlang kurv']) await a.click('.oppsett-valg button:text-is("' + v + '")');
   await a.click('button:has-text("Lag oppskriften min")');
   ok('svarene styrer oppskriften', await S(a, () => { const s = __FB.S; return s.antall === 3 && s.maskin === 'hand' && s.utstyr === 'apen' && s.form === 'avlang' && s.standardBrod.antall === 3; }));
@@ -189,8 +192,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await n.click('button:has-text("Hopp over")'); await valg(n);
   const _bilder = {}; JSON.stringify(gammel.loggListe, (k, v) => { if (v && v.sti) _bilder[v.id] = 'data:image/jpeg;base64,' + bildeFil(v.sti).toString('base64'); return v; });
   const inne = path.join(require('os').tmpdir(), 'fb-inn.json'); fs.writeFileSync(inne, JSON.stringify({ ...gammel, _bilder }));
-  await n.setInputFiles('input[aria-label="Velg sikkerhetskopi"]', inne); fs.unlinkSync(inne);
-  await n.click('.knapperad button:text-is("Alt")');
+  await n.setInputFiles('input[aria-label="Velg sikkerhetskopi"]', inne);
+  await n.click('.knapperad button:text-is("Alt")'); fs.unlinkSync(inne);   // leses av nettleseren i bakgrunnen
   await vent(() => S(n, a => __FB.S.loggListe.length === a, gammel.loggListe.length), 30000); await ro(n);
   const nUid = await S(n, () => Sky.bruker().id);
   const nBak = await vent(async () => { const l = await liste('brukere/' + nUid + '/bak'); return l.length && l; });
@@ -230,17 +233,39 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('ugyldige verdier slipper ikke inn', ren === null);
 
   console.log('— Avslag, og sletting før godkjenning —');
-  const soker = async id => { const p = await enhet(); await inn(p, id, id + '@test.no', id); await p.click('button:has-text("Be om tilgang")'); await p.waitForSelector('text=Venter på godkjenning'); return p; };
+  const soker = async id => { const p = await enhet(); await trykkInn(p, id); await p.waitForSelector('text=Forespørselen er sendt fra ' + id); await vent(async () => (await liste('foresporsler')).some(d => d.fields.epost.stringValue === id + '@test.no')); return p; };
   const av = await soker('avslag'), an = await soker('angrer');
   await a.goto('about:blank'); await a.goto(B + '#tilgang');
   await a.click('.folk:has-text("avslag@test.no") button:has-text("Avslå")');
   ok('avslaget er merket, og kontoen venter på sletting', !!await vent(() => a.locator('text=1 avslått').count()));
-  await av.click('button:has-text("Prøv igjen")');
-  ok('søkeren får vite det', !!await vent(() => av.locator('text=Du har ikke fått tilgang').count()));
-  await an.click('button:has-text("Slett kontoen")');
-  await S(an, () => { Sky._testBekreft = () => Sky._testInnlogging('angrer', 'angrer@test.no', 'angrer'); });
-  await an.click('button:has-text("Slett alt")');
-  ok('den som venter, kan slette kontoen og søknaden', !!await vent(async () => await an.locator('button:has-text("Logg inn med Google")').count() && !(await liste('foresporsler')).some(d => d.fields.epost.stringValue === 'angrer@test.no')));
+  await fram(av);
+  ok('søkeren får vite det', !!await vent(() => av.locator('text=Du fikk ikke tilgang').count()));
+  await bilde(an, 'venter'); await bilde(av, 'nei');
+  await an.click('button:has-text("Slett forespørselen")');
+  ok('den som venter, kan slette forespørselen og kontoen', !!await vent(async () => await an.locator('button:has-text("Logg inn med Google")').count() && !(await liste('foresporsler')).some(d => d.fields.epost.stringValue === 'angrer@test.no')));
+
+  console.log('— Invitasjon til alle appene fra forgeas.no —');
+  const legg1 = (kode, ms, brukt) => fetch(FS + 'invitasjoner?documentId=' + kode, { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { utlop: { integerValue: String(Date.now() + ms) }, brukt: { integerValue: String(brukt || 0) } } }) });
+  const k1 = Math.floor(Date.now() / 1e3 + 12096e2 - 3600).toString(16) + 'a'.repeat(24), gml = '60000000' + 'b'.repeat(24), full = 'f'.repeat(32);
+  await legg1(k1, 9e8); await legg1(gml, -1e3); await legg1(full, 9e8, 10);
+  const i = await enhet('#inn=' + k1);
+  ok('forsiden sier hvem som inviterte, og koden er borte fra adressen', await i.locator('text=Bjørn har invitert deg').count() === 1 && !i.url().includes('inn='));
+  await bilde(i, 'invitert');
+  await trykkInn(i, 'invitert');
+  ok('den inviterte kommer rett inn', !!await vent(() => i.locator('h1:has-text("Velkommen, invitert")').count()));
+  await bilde(i, 'velkommen');
+  const oppf = (await dok('tilgang/invitert@test.no')).fields;
+  ok('uten admin, og koden er brukt én gang', oppf.admin.booleanValue === false && (await dok('invitasjoner/' + k1)).fields.brukt.integerValue === '1');
+  ok('ingen forespørsel ligger igjen', !(await liste('foresporsler')).some(d => d.fields.epost.stringValue === 'invitert@test.no'));
+  ok('samme person teller ikke to ganger', (await S(i, k => Sky.medKode(k), k1)).ugyldig === true);
+  const u = await enhet('#inn=' + gml);
+  ok('gammel invitasjon sier fra', await u.locator('text=Invitasjonen gjelder ikke lenger').count() === 1);
+  await trykkInn(u, 'sen');
+  ok('da blir det en vanlig forespørsel', !!await vent(() => u.locator('text=Venter på svar').count()) && !await dok('tilgang/sen@test.no'));
+  for (const [navn, kode] of [['ukjent', 'd'.repeat(32)], ['utløpt', gml], ['oppbrukt', full]]) ok(navn + ' kode slipper ingen inn', (await S(u, k => Sky.medKode(k), kode)).ugyldig === true);
+  const mc = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; wv) Messenger', serviceWorkers: 'block' }), mp = await mc.newPage();
+  await mc.addInitScript(() => { window.__FB_EMULATOR = true; }); await mp.goto(B + '#inn=' + k1); await mp.waitForSelector('text=Åpne i nettleseren');
+  ok('i Messenger: åpne i nettleseren, med invitasjonen', (await mp.locator('a.btn-primary').getAttribute('href')).startsWith('intent://localhost:8123/#inn=' + k1 + '#Intent'));
 
   console.log('— Slette kontoen —');
   const k = await enhet();
