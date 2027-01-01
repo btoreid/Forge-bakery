@@ -1261,3 +1261,6 @@ body{background:var(--bg)}h1,h2,.valgkort .tittel,.brodvalg-hoved .tittel,.plank
 .topp-rad .kontobilde,.kontobilde{background:var(--gull);color:#111}
 .temavalg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.temavalg button{min-height:48px;padding:6px 8px;border:1px solid var(--kant);border-radius:14px;background:var(--flate);color:var(--blekk);font:inherit;font-weight:600;cursor:pointer}.temavalg button[aria-pressed=true]{border:2px solid var(--color-accent-700);background:var(--valgt);font-weight:800}
 .side .merknad{background:none;border:1px solid var(--obs);color:var(--obs)}
+/* Googles regler for innloggingsknappen: developers.google.com/identity/branding-guidelines. Farger og G-merke skal ikke tilpasses. */
+.btn.g-knapp{background:#fff;border:1px solid #747775;color:#1f1f1f;font-family:'Google Sans',Roboto,Arial,sans-serif;font-weight:500}
+:root[data-tema=mork] .btn.g-knapp{background:#131314;border-color:#8e918f;color:#e3e3e3}
