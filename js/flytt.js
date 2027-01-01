@@ -19,7 +19,10 @@ async function flytt() {
       await fetch(NY + '/manifest.webmanifest', { mode: 'no-cors', cache: 'no-store' });
       if (hvem === 'inn') await window.FB_KAN_FLYTTE(true);
       const sok = start.sok + (hvem === 'inn' ? (start.sok ? '&' : '?') + 'ny' : '');
-      location.replace(NY + '/' + sok + start.hash);
+      /* Invitasjonskoden fjernes fra adressen når appen starter, og ligger på enheten til den er brukt. */
+      let hash = start.hash;
+      if (!hash || /^#inn=/.test(hash)) { const k = localStorage.getItem('forgebakery.inn'); hash = k ? '#inn=' + k : ''; }
+      location.replace(NY + '/' + sok + hash);
       return;
     }
   } catch (e) {}

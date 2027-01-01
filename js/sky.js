@@ -12,6 +12,7 @@
      brukere/{uid}/bak/{id}      ETT dokument per bak: json, endret, slettet
      maskinkalibrering/{maskin}  delte målinger
      tilgang/{epost}             hvem som får bruke appen ({admin, navn})
+     invitasjoner/{kode}         invitasjon fra forgeas.no, legges inn av skriptet ({utlop, brukt})
      foresporsler/{uid}          noen har bedt om tilgang ({epost, navn, laget, varslet, avslatt})
      varsler/{uid}               telefonene som skal varsles (bare serverkoden i varsel/ skriver)
      Storage: brukere/{uid}/{bilde}.jpg
@@ -124,6 +125,30 @@ async function beOmTilgang() {
   await sjekkTilgang();
   return {};
 }
+/* Invitasjon fra forgeas.no: den som har koden, legger seg selv inn. Reglene teller og sjekker fristen. */
+async function medKode(kode) {
+  if (!konto) return { feil: 'Du må være logget inn.' };
+  const uid = konto.uid;
+  try {
+    await F.runTransaction(db, async t => {
+      const r = F.doc(db, 'invitasjoner', kode), d = await t.get(r);
+      if (!d.exists()) throw { code: 'permission-denied' };
+      t.set(F.doc(db, 'tilgang', epostId(konto.email)), { admin: false, navn: String(konto.displayName || '').slice(0, 100), lagt: Date.now(), inn: kode });
+      t.update(r, { brukt: d.data().brukt + 1 });
+    });
+  } catch (e) { return { feil: norsk(e), ugyldig: /permission-denied/.test((e && e.code) || '') }; }
+  await F.deleteDoc(F.doc(db, 'foresporsler', uid)).catch(() => {});
+  await sjekkTilgang();
+  return {};
+}
+/* Kontoen er tom, og slettes også når Google tillater det uten ny innlogging. */
+async function trekk() {
+  const u = auth && auth.currentUser;
+  if (!u) return {};
+  try { await F.deleteDoc(F.doc(db, 'foresporsler', u.uid)); } catch (e) { return { feil: norsk(e) }; }
+  await F.deleteUser(u).catch(loggUt);
+  return {};
+}
 async function proevIgjen() { sisteFeil = null; await sjekkTilgang(); }
 const erAdmin = () => !!(bruker() && tilgang.admin);
 async function hentTilganger() {
@@ -170,12 +195,6 @@ async function slettKonto(si) {
     }
     await u.getIdToken(true);
   } catch (e) { return { feil: norsk(e) }; }
-  /* Uten tilgang finnes det bare en søknad og selve kontoen. */
-  if (!tilgang.ok) {
-    try { si('Sletter kontoen …'); await F.deleteDoc(F.doc(db, 'foresporsler', u.uid)); await F.deleteUser(u); }
-    catch (e) { return { feil: norsk(e) + ' Prøv igjen.' }; }
-    return {};
-  }
   const uid = u.uid, bolker = async (liste, jobb) => { for (let i = 0; i < liste.length; i += 10) await Promise.all(liste.slice(i, i + 10).map(jobb)); };
   stoppKo(); if (paaGang) await paaGang;
   try {
@@ -496,14 +515,14 @@ function bruker() {
 function status() {
   if (!auth) return { tilstand: 'ukonfigurert', tekst: 'Skyen er ikke tilgjengelig i denne nettleseren.' };
   if (!konto) return { tilstand: 'utlogget', tekst: 'Ikke innlogget.' };
-  if (!bruker()) return tilgang ? { tilstand: tilgang.avslatt ? 'avslatt' : tilgang.sendt ? 'venter' : 'stengt', tekst: tilgang.sendt ? 'Venter på godkjenning' : 'Uten tilgang', epost: konto.email }
+  if (!bruker()) return tilgang ? { tilstand: tilgang.avslatt ? 'avslatt' : tilgang.sendt ? 'venter' : 'stengt', tekst: tilgang.sendt ? 'Venter på svar' : 'Uten tilgang', epost: konto.email, uid: konto.uid }
     : { tilstand: 'ukjent', tekst: sisteFeil || 'Sjekker tilgangen …', epost: konto.email };
   const t = { klar: 'Synkes til skyen', synker: 'Lagrer …', lagret: 'Lagret i skyen', feil: sisteFeil || 'Synken feilet.', av: 'Av' }[synkStatus];
   return { tilstand: synkStatus, tekst: t, epost: konto.email, navn: konto.displayName || '' };
 }
 
 window.Sky = {
-  klar: () => !!auth, bruker, status, erAdmin, proevIgjen, beOmTilgang,
+  klar: () => !!auth, bruker, status, erAdmin, proevIgjen, beOmTilgang, medKode, trekk,
   sesjonSjekket: () => sesjonSjekket,
   paaEndring: cb => lyttere.push(cb), paaForeldet: cb => foreldetLyttere.push(cb),
   loggInnGoogle, loggUt, slettKonto,
