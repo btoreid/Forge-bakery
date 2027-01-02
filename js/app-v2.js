@@ -5400,7 +5400,7 @@ async function loggInnMedGoogle() {
   setTimeout(() => { if (nr === _innNr && skyForm.jobber) { skyForm.jobber = false; render(); } }, 5000);
   const svar = await Sky.loggInnGoogle();
   if (nr !== _innNr) return;
-  skyForm.jobber = false; skyForm.feil = svar.feil || null;
+  skyForm.jobber = false; skyForm.feil = svar.avbrutt ? null : svar.feil || null;
   render();
 }
 function tegnKonto() {

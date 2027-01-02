@@ -249,7 +249,7 @@ async function loggInnGoogle() {
     p.setCustomParameters({ prompt: 'select_account' });
     await F.signInWithPopup(auth, p);
     return {};
-  } catch (e) { return { feil: norsk(e) }; }
+  } catch (e) { return { feil: norsk(e), avbrutt: /popup-closed|cancelled-popup|user-cancelled/.test((e && e.code) || '') }; }
 }
 async function loggUt() {
   stoppKo();
