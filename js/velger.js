@@ -20,7 +20,7 @@
     try { const r = await fetch(KILDE, { credentials: 'omit' }), t = r.ok ? await r.text() : ''; if (!les(t).length || t === husk()) return; alle = les(t); husk(t); vis(); } catch { /* uten nett brukes lista fra sist */ }
   }
   // apper: id-ene fra personens rad, eller 'alle' for den som styrer appene. Uten noe skjules knappen.
-  function sett(v) { denne = v?.denne || ''; har = v?.apper || []; vis(); if (har.length) hent(); }
+  function sett(v) { denne = v?.denne || ''; har = v?.apper === 'alle' ? 'alle' : (v?.apper || []).filter(Boolean); vis(); if (har.length) hent(); }
 
   // Setter et panel under knappen, høyrestilt. Står topplinjen fast, står panelet fast. Kontomenyen i forge.js bruker den samme.
   function fest(p, k) {
