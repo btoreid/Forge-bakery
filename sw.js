@@ -38,15 +38,15 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb22';
+const VERSJON = 'forgebakery-fb23';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 
 /* Filene HTML-en laster, og som derfor skal versjonsstemples. */
 const APPFILER = [
-  'css/style-v2.css',
+  'css/style-v2.css', 'css/velger.css',
   'js/flytt.js', 'js/tema.js', 'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js',
-  'js/sky.js', 'js/app-v2.js', 'js/start.js'
+  'js/sky.js', 'js/velger.js', 'js/app-v2.js', 'js/start.js'
 ];
 
 /* Appskallet: nok til at appen starter uten nett. */
