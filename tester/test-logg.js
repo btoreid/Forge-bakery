@@ -92,7 +92,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   await page.waitForTimeout(300);
   ok('karakter kan endres', await page.evaluate(() => window.__FB.S.loggListe.find(b => b.navn === 'Omdøpt bak').kar) === karFoer + 1);
   // fjern ett bilde
-  await page.locator('.kort:has-text("Redigerer") button[aria-label="Fjern bilde 1"]').click();
+  await page.locator('.kort:has-text("Redigerer") button[aria-label="Fjern bilde 1"]').click({ delay: 1500 });
   await page.waitForTimeout(300);
   ok('bilde fjernet fra posten', await page.evaluate(() => window.__FB.S.loggListe.find(b => b.navn === 'Omdøpt bak').bilder.length) === 1);
   await page.screenshot({ path: D + 'logg-rediger.png' });
@@ -113,7 +113,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   // slett den ØVERSTE (nyeste) og sjekk at riktig post forsvinner — indeksfella
   await page.locator('.kort:has-text("Bak uten bilder") button:has-text("Slett")').click();
   await page.waitForTimeout(250);
-  await page.click('button:has-text("Ja, slett")');
+  await page.click('button:has-text("Slett baket")', { delay: 1500 });
   await page.waitForTimeout(300);
   const igjen = await page.evaluate(() => window.__FB.S.loggListe.map(b => b.navn));
   ok('riktig post slettet', igjen.length === 1 && igjen[0] === 'Omdøpt bak', JSON.stringify(igjen));
@@ -173,7 +173,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   await page.waitForTimeout(250);
   ok('rad kan legges til', await page.evaluate(() =>
     window.__FB.S.loggListe.find(b => b.navn === 'Bak brød for brød').brod.length === 5));
-  await red.locator('button[aria-label="Fjern brød 5"]').click();
+  await red.locator('button[aria-label="Fjern brød 5"]').click({ delay: 1500 });
   await page.waitForTimeout(250);
   ok('rad kan fjernes', await page.evaluate(() =>
     window.__FB.S.loggListe.find(b => b.navn === 'Bak brød for brød').brod.length === 4));
@@ -254,7 +254,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   ok('to bilder på samme brød', await page.evaluate(() =>
     (window.__FB.S.loggListe.find(x => x.navn === 'Bak med brødbilde').brod[1].bilder || []).length === 2));
   ok('plass til flere enn to', await fred.locator('button[aria-label="Legg til bilde av brød 2"]').count() === 1);
-  await fred.locator('button[aria-label="Fjern bilde 1 av brød 1"]').click();
+  await fred.locator('button[aria-label="Fjern bilde 1 av brød 1"]').click({ delay: 1500 });
   await page.waitForTimeout(250);
   ok('bilde kan fjernes i ettertid', await page.evaluate(() =>
     (window.__FB.S.loggListe.find(x => x.navn === 'Bak med brødbilde').brod[0].bilder || []).length === 0));

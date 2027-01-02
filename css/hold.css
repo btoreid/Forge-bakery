@@ -1,0 +1,11 @@
+/* «Hold inne»-knappen. Står alene: fyllet er en svak utgave av knappens egen tekstfarge, så den passer til alle knapper. Se felles/HOLD.md. */
+@property --f-hold{syntax:'<number>';inherits:false;initial-value:0}
+:where([data-hold]){position:relative;isolation:isolate}
+[data-hold]{touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[data-hold]::after{--f-hold:var(--hold,0);content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(var(--hold-farge,currentColor),var(--hold-farge,currentColor)) bottom/100% 4px no-repeat,color-mix(in srgb,var(--hold-farge,currentColor) 22%,transparent);clip-path:inset(0 calc(100% - var(--f-hold)*100%) 0 0);transition:--f-hold .2s cubic-bezier(.2,0,0,1)}
+[data-holdes]::after{transition:none}
+/* Liten og rund: en ring rundt, så fyllet synes utenfor fingeren. --hold-ring er bredden på ringen. */
+[data-hold=rund]::after{inset:50% auto auto 50%;translate:-50% -50%;box-sizing:border-box;width:var(--hold-ring,calc(100% + 14px));height:auto;aspect-ratio:1;border-radius:50%;clip-path:none;opacity:0;background:conic-gradient(var(--hold-farge,currentColor) calc(var(--f-hold)*1turn),color-mix(in srgb,var(--hold-farge,currentColor) 22%,transparent) 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));transition:--f-hold .2s cubic-bezier(.2,0,0,1),opacity .2s}
+[data-hold=rund][data-holdes]::after{opacity:1;transition:none}
+.f-holdtips{position:fixed;inset:0 auto auto 0;z-index:1200;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);margin:0;padding:8px 14px;border:1px solid #8a5d00;border-color:light-dark(#8a5d00,#F9A800);border-radius:10px;background:#fff;background:light-dark(#fff,#1a1a1a);color:#111;color:light-dark(#111,#f5f5f2);font:600 15px/1.3 Inter,system-ui,sans-serif;text-align:center;pointer-events:none}.f-holdtips:empty{opacity:0}
+@media(prefers-reduced-motion:reduce){[data-hold]::after{transition:none}}@media(forced-colors:active){[data-hold]::after{--hold-farge:Highlight;forced-color-adjust:none}}@media print{.f-holdtips{display:none}}

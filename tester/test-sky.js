@@ -118,7 +118,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await fram(a); await vent(() => S(a, () => __FB.S.loggListe.length === 4)); await ro(a);
   const kortF = a.locator('.kort:has-text("Første")').first();
   await kortF.locator('button:has-text("Slett")').click();
-  await a.click('button:has-text("Ja, slett")');
+  await a.click('button:has-text("Slett baket")', { delay: 1500 });
   ok('slettet bak får gravstein, innholdet ligger', !!await vent(async () => { const d = await dok('brukere/' + uid + '/bak/b1000000000001'); return d.fields.slettet.integerValue && d.fields.json.stringValue.includes('Første'); }));
   await ro(b); await fram(b);
   ok('borte på den andre enheten', !!await vent(() => S(b, () => !__FB.S.loggListe.some(x => x.navn === 'Første'))));
@@ -167,7 +167,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny > button').count().then(n => n === 7)));
   ok('med egen, tom logg', await S(g, () => __FB.S.loggListe.length) === 0);
   ok('gjesten styrer ikke tilgangen', await S(g, () => Sky.erAdmin()) === false);
-  await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")'); await a.click('button:has-text("Bekreft")');
+  await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")', { delay: 1500 });
   ok('tilgangen er fjernet', !!await vent(async () => (await liste('tilgang')).length === 1));
   await g.reload();
   ok('og gjesten er ute igjen', !!await vent(() => g.locator('text=bare for inviterte').count()));
@@ -236,7 +236,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   const soker = async id => { const p = await enhet(); await trykkInn(p, id); await p.waitForSelector('text=Forespørselen er sendt fra ' + id); await vent(async () => (await liste('foresporsler')).some(d => d.fields.epost.stringValue === id + '@test.no')); return p; };
   const av = await soker('avslag'), an = await soker('angrer');
   await a.goto('about:blank'); await a.goto(B + '#tilgang');
-  await a.click('.folk:has-text("avslag@test.no") button:has-text("Avslå")');
+  await a.click('.folk:has-text("avslag@test.no") button:has-text("Avslå")', { delay: 1500 });
   ok('avslaget er merket, og kontoen venter på sletting', !!await vent(() => a.locator('text=1 avslått').count()));
   await fram(av);
   ok('søkeren får vite det', !!await vent(() => av.locator('text=Du fikk ikke tilgang').count()));
@@ -288,10 +288,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   const eierFoer = (await liste('brukere/' + uid + '/bak')).length;
   await valg(k); await k.click('button:has-text("Slett kontoen")');
   await S(k, () => { Sky._testBekreft = async () => { throw { code: 'auth/popup-closed-by-user' }; }; });
-  await k.click('.btn-fare'); await k.waitForTimeout(500);
+  await k.click('.btn-fare', { delay: 1500 }); await k.waitForTimeout(500);
   ok('avbrutt bekreftelse sletter ingenting', (await liste('brukere/' + kUid + '/bak')).length === 2 && await k.locator('.btn-fare').count() === 1);
   await S(k, () => { Sky._testBekreft = () => Sky._testInnlogging('kunde', 'kunde@test.no', 'Kunde'); });
-  await k.click('.btn-fare');
+  await k.click('.btn-fare', { delay: 1500 });
   ok('kunden får bekreftet slettingen', !!await vent(() => k.locator('text=Kontoen og alt innholdet er slettet').count()), await k.locator('body').innerText().then(t => t.slice(-400)));
   ok('bakene, innstillingene og tilgangen er borte', !(await liste('brukere/' + kUid + '/bak')).length && !await dok('brukere/' + kUid) && !await dok('tilgang/kunde@test.no'));
   ok('bildet er borte', await kBilde() === 404);

@@ -35,7 +35,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   await page.waitForTimeout(250);
   ok('bekreftelse først', (await page.locator('.varsel:has-text("Starte på nytt?")').count()) === 1);
   ok('sier hva som tømmes', (await page.locator('.varsel:has-text("Starte på nytt?")').innerText()).includes('navnet'));
-  await page.click('button:has-text("Ja, start på nytt")');
+  await page.click('button[data-hold]:has-text("Start på nytt")', { delay: 1500 });
   await page.waitForTimeout(400);
   const nystart = await page.evaluate(() => {
     const S = window.__FB.S;
@@ -69,7 +69,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   // så bekreft
   await page.click('.brodvalg-hoved:has-text("Ciabatta")');
   await page.waitForTimeout(200);
-  await page.click('button:has-text("Ja, start på nytt")');
+  await page.click('button[data-hold]:has-text("Start på nytt")', { delay: 1500 });
   await page.waitForTimeout(250);
   const st = await page.evaluate(() => { const S = window.__FB.S; return { brotype: S.brotype, tillegg: S.tillegg, hyd: S.hyd, antall: S.antall, ff: S.ff, ffType: S.ffType }; });
   ok('byttet til ciabatta', st.brotype === 'ciabatta');

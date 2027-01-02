@@ -596,6 +596,8 @@ function render() {
   // hele appen). Tilstanden er allerede oppdatert, så det nestede kallet kan
   // trygt hoppes over.
   if (_rendrer) return;
+  // Holdes en sletteknapp inne, venter opptegningen til den er sluppet (hold.js).
+  if (Hold.holder) { Hold.etter(render); return; }
   _rendrer = true;
   try { renderInner(); }
   catch (e) {
@@ -1350,7 +1352,7 @@ function tegnBrodet(r, K) {
           'Da nullstilles deigvalgene dine (tillegg, vann, salt, grovhet og heveplan) til ' +
           bt.navn.toLowerCase() + 's egen oppskrift. Utstyr, maskin, logg og favoritter beholdes.'),
         h('div', { style: 'display:flex;gap:8px;margin-top:10px' },
-          h('button', { class: 'btn btn-primary', style: 'flex:1;font-size:.82rem', onClick: () => nyBakst(S.byttBekreft) }, 'Ja, start på nytt'),
+          h('button', { class: 'btn btn-primary', 'data-hold': '', style: 'flex:1;font-size:.82rem', onClick: () => nyBakst(S.byttBekreft) }, 'Start på nytt'),
           h('button', { class: 'btn', style: 'flex:1;font-size:.82rem', onClick: () => { S.byttBekreft = null; oppdater(); } }, 'Avbryt'))));
     }
     return boks;
@@ -1623,8 +1625,8 @@ function tegnStartPaaNytt() {
         (uferdig.length ? 'Loggskjemaet du ikke har lagret ennå (' + uferdig.join(', ') + ') tømmes også. ' : '') +
         'Bakeloggen, favorittene, utstyret, maskinmålingene og temperaturene på kjøkkenet ditt beholdes.'),
       h('div', { style: 'display:flex;gap:8px;margin-top:10px' },
-        h('button', { class: 'btn btn-primary', style: 'flex:1.4;font-size:.82rem',
-          onClick: () => { S.nyStartBekreft = false; startPaaNytt(); } }, 'Ja, start på nytt'),
+        h('button', { class: 'btn btn-primary', 'data-hold': '', style: 'flex:1.4;font-size:.82rem',
+          onClick: () => { S.nyStartBekreft = false; startPaaNytt(); } }, 'Start på nytt'),
         h('button', { class: 'btn', style: 'flex:1;font-size:.82rem',
           onClick: () => { S.nyStartBekreft = false; oppdater(); } }, 'Avbryt'))));
   } else {
@@ -4367,7 +4369,7 @@ function brodBildeRad(nr, bilder, leggTil, fjern) {
   const rad = h('div', { class: 'logg-bilder', style: 'margin-top:6px' });
   bilder.forEach((b, k) => rad.appendChild(h('div', { style: 'position:relative' },
     h('img', { src: bildeSrc(b), alt: 'Bilde ' + (k + 1) + ' av brød ' + nr, class: 'brod-mini' }),
-    h('button', { class: 'bilde-fjern', 'aria-label': 'Fjern bilde ' + (k + 1) + ' av brød ' + nr,
+    h('button', { class: 'bilde-fjern', 'data-hold': 'rund', 'aria-label': 'Fjern bilde ' + (k + 1) + ' av brød ' + nr,
       onClick: () => { slettSkyBilde(b); fjern(k); } }, '×'))));
   if (bilder.length < MAKS_BRODBILDER) {
     rad.appendChild(h('button', { class: 'brod-mini-ny',
@@ -4660,7 +4662,7 @@ function loggSlettBekreft(b, i) {
     h('div', { class: 'hjelpetekst', style: 'margin-top:4px' },
       'Baket' + (antBilder ? ' og ' + antall(antBilder, 'bilde', 'bilder') : '') + ' blir borte fra loggen på alle enhetene dine. Du kan hente det tilbake under «Nylig slettet» i 30 dager.'),
     h('div', { style: 'display:flex;gap:8px;margin-top:10px' },
-      h('button', { class: 'btn btn-fare', style: 'flex:1;font-size:.82rem',
+      h('button', { class: 'btn btn-fare', 'data-hold': '', style: 'flex:1;font-size:.82rem',
         onClick: () => {
           // Gravsteinen er det som gjør sletting varig: uten den ville posten
           // kommet tilbake neste gang en annen enhet synket sin kopi opp.
@@ -4671,7 +4673,7 @@ function loggSlettBekreft(b, i) {
           S.loggSlettet = (S.loggSlettet || []).concat([b.id]);
           S.loggListe = S.loggListe.filter(x => x.id !== b.id);
           S.lgSlett = null; oppdater();
-        } }, 'Ja, slett'),
+        } }, 'Slett baket'),
       h('button', { class: 'btn', style: 'flex:1;font-size:.82rem', onClick: () => { S.lgSlett = null; oppdater(); } }, 'Avbryt')));
 }
 /* Redigerbart er det du selv har skrevet: navn, karakter, notat og bilder.
@@ -4729,7 +4731,7 @@ function loggRediger(b, i) {
     boks.appendChild(h('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:8px' },
       h('div', { class: 'felt-label', style: 'margin:0;flex:1' }, 'Brød ' + (j + 1)),
       h('button', { class: 'btn-ghost', style: 'font-size:.76rem;padding:2px 0;color:var(--color-danger)',
-        'aria-label': 'Fjern brød ' + (j + 1),
+        'aria-label': 'Fjern brød ' + (j + 1), 'data-hold': '',
         onClick: () => { slettSkyBilde((rad.bilder || []).slice()); settFelt('brod', brodNaa().filter((_, k) => k !== j)); oppdater(); } }, 'Fjern')));
     boks.appendChild(h('select', { class: 'sok', 'aria-label': 'Stekemetode for brød ' + (j + 1),
       onchange: e => { settBrodRad(j, 'metode', e.target.value); oppdater(); } },
@@ -4760,7 +4762,7 @@ function loggRediger(b, i) {
   const rad = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px' });
   (b.bilder || []).forEach((bl, j) => rad.appendChild(h('div', { style: 'position:relative' },
     h('img', { src: bildeSrc(bl), alt: 'Bilde ' + (j + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-kant);display:block' }),
-    h('button', { 'aria-label': 'Fjern bilde ' + (j + 1), class: 'bilde-fjern',
+    h('button', { 'aria-label': 'Fjern bilde ' + (j + 1), class: 'bilde-fjern', 'data-hold': 'rund',
       onClick: () => { slettSkyBilde(bl); settFelt('bilder', (b.bilder || []).filter((_, k) => k !== j)); oppdater(); } }, '×'))));
   if ((b.bilder || []).length < 3) {
     rad.appendChild(h('button', { class: 'bilde-ny', 'aria-label': 'Ta bilde', onClick: () => inpKam.click() }, kameraIkon(22)));
@@ -4867,7 +4869,7 @@ function tegnBildeVelger() {
   const rad = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px' });
   (S.lgBilder || []).forEach((b, i) => rad.appendChild(h('div', { style: 'position:relative' },
     h('img', { src: bildeSrc(b), alt: 'Bilde ' + (i + 1), style: 'width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--color-kant);display:block' }),
-    h('button', { 'aria-label': 'Fjern bilde ' + (i + 1),
+    h('button', { 'aria-label': 'Fjern bilde ' + (i + 1), 'data-hold': 'rund',
       style: 'position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:999px;border:1px solid var(--color-kant);background:var(--flate);color:var(--color-danger);font-weight:800;line-height:1;cursor:pointer;padding:0',
       onClick: () => { slettSkyBilde(b); S.lgBilder = (S.lgBilder || []).filter((_, j) => j !== i); oppdater(); } }, '×'))));
   if ((S.lgBilder || []).length < 3) {
@@ -5465,7 +5467,7 @@ function tegnSlettKonto() {
   if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
   w.appendChild(h('div', { class: 'knapperad' },
     h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Avbryt'),
-    h('button', { class: 'btn btn-fare', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber ? venter(slettK.jobber) : 'Slett kontoen')));
+    h('button', { class: 'btn btn-fare', 'data-hold': '', 'data-hold-slipp': '', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber ? venter(slettK.jobber) : 'Slett kontoen')));
   return w;
 }
 async function slettKontoen() {
@@ -5610,13 +5612,11 @@ function tegnFolk() {
   (d.venter || []).filter(p => !p.avslatt).forEach(p => w.appendChild(h('div', { class: 'folk' },
     h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, p.epost + ' vil inn')),
     h('button', { class: 'btn btn-primary', disabled: laas, onClick: () => folkGjor(() => Sky.giTilgang(p.epost, p.navn, p.id)) }, 'Slipp inn'),
-    h('button', { class: 'btn', disabled: laas, onClick: () => folkGjor(() => Sky.avslaa(p.id)) }, 'Avslå'))));
+    h('button', { class: 'btn', 'data-hold': '', disabled: laas, onClick: () => folkGjor(() => Sky.avslaa(p.id)) }, 'Avslå'))));
   (d.godkjente || []).forEach(p => w.appendChild(h('div', { class: 'folk' },
     h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, (p.navn ? p.epost + ' · ' : '') + (p.admin ? 'styrer appen' : 'kan bruke appen'))),
-    p.admin ? null : folk.fjern === p.epost
-      ? h('button', { class: 'btn btn-fare', disabled: laas, onClick: () => { folk.fjern = null; folkGjor(() => Sky.fjernTilgang(p.epost)); } }, 'Bekreft')
-      : h('button', { class: 'btn', disabled: laas, onClick: () => { folk.fjern = p.epost; render(); } }, 'Fjern'))));
-  if (folk.fjern) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Personen mister tilgangen med en gang. Bakene deres slettes ikke, og er der hvis de slipper inn igjen.'));
+    p.admin ? null : h('button', { class: 'btn', 'data-hold': '', disabled: laas, 'aria-label': 'Fjern ' + (p.navn || p.epost), onClick: () => folkGjor(() => Sky.fjernTilgang(p.epost)) }, 'Fjern'))));
+  if ((d.godkjente || []).some(p => !p.admin)) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Hold «Fjern» inne for å ta bort tilgangen. Personen mister den med en gang. Bakene slettes ikke, og er der hvis personen slipper inn igjen.'));
   w.appendChild(h('form', { style: 'display:flex;gap:8px;margin-top:8px', onsubmit: async e => { e.preventDefault(); if (await folkGjor(() => Sky.giTilgang(folk.epost))) { folk.epost = ''; render(); } } },
     h('input', { class: 'sok', style: 'flex:1;margin:0;min-width:0', type: 'email', 'aria-label': 'Google-adressen til den du vil slippe inn', placeholder: 'navn@gmail.com', 'data-fokus': 'folkEpost',
       value: folk.epost, oninput: e => { folk.epost = e.target.value; } }),

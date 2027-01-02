@@ -7,6 +7,11 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 02.01.2027: Hold inne for å slette
+
+Knapper som sletter noe, må holdes inne i 1,2 sekunder. Klikk og dobbeltklikk gjør ingenting. Gjelder bak, bilder, brød i loggen, kontoen, «Fjern» og «Avslå» under tilgang, og «Start på nytt».
+`js/hold.js` og `css/hold.css` er felles for appene og endres ikke her. Mens en knapp holdes, venter `render()`. Test: `tester/test-hold.js`.
+
 ## 02.01.2027: Knappene for visning, apper og konto ligger nederst i menyen på PC
 
 De lå oppå Deigregnskap. Nå står de under Tekststørrelse (`.menyfot`), og menyene fra dem åpner seg oppover. Telefonen er som før.

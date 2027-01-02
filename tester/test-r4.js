@@ -81,16 +81,14 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   ok('slettet post gjenoppstår ikke fra skyen', gravstein.join(',') === 'b1', gravstein.join(','));
 
   // Sletting skal legge igjen en gravstein.
-  const slettet = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const FB = window.__FB, S = FB.S, n = Date.now();
     S.loggListe = [{ id: 'bX' + n, laget: n, endret: n, navn: 'skal slettes', kar: 7, dato: '31.7.2026', grov: '40', hyd: '75', loft: 50, dose: '1.8', bilder: [] }];
     S.loggSlettet = []; S.skjerm = 'logg'; S.lgSlett = 'bX' + n; FB.render();
     await new Promise(r => setTimeout(r, 60));
-    const knapp = [...document.querySelectorAll('button')].find(b => /Ja, slett/.test(b.textContent));
-    if (knapp) knapp.click();
-    await new Promise(r => setTimeout(r, 120));
-    return { igjen: FB.S.loggListe.length, gravsteiner: FB.S.loggSlettet.length };
   });
+  await page.click('button:has-text("Slett baket")', { delay: 1500 }); await page.waitForTimeout(120);
+  const slettet = await page.evaluate(() => ({ igjen: __FB.S.loggListe.length, gravsteiner: __FB.S.loggSlettet.length }));
   ok('sletting fjerner posten', slettet.igjen === 0);
   ok('sletting legger igjen gravstein', slettet.gravsteiner === 1);
 
