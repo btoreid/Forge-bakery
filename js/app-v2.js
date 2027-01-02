@@ -694,6 +694,7 @@ function lesInvitasjon() {
 lesInvitasjon();
 addEventListener('hashchange', () => { lesInvitasjon(); if (typeof Sky !== 'undefined' && Sky.klar()) { slippInn(); render(); } });
 let _slipper = false;
+const vilSoke = () => husk('sok') && !Sky.avSegSelv();
 /* Kalles når tilgangen er sjekket: bruker koden fra lenken, eller sender forespørselen. */
 async function slippInn() {
   const st = Sky.status(), k = husk('inn');
@@ -710,7 +711,7 @@ async function slippInn() {
     render(); slippInn(); return;
   }
   if (st.tilstand === 'venter') { husk('sok', ''); return; }
-  if (husk('sok') && !soknad.jobber && !soknad.feil) beOmTilgang();
+  if (vilSoke() && !soknad.jobber && !soknad.feil) beOmTilgang();
 }
 function annenKonto() { ['inn', 'sok', 'nei'].forEach(k => husk(k, '')); soknad.feil = null; Sky.loggUt(); }
 function tegnVenter(st) {
@@ -718,7 +719,7 @@ function tegnVenter(st) {
   const annen = knapp('Bruk en annen konto', annenKonto), feil = soknad.feil ? h('div', { class: 'varsel fare', role: 'alert' }, soknad.feil) : null;
   if (st.tilstand === 'avslatt' || husk('nei') === st.uid) return [overskrift('Du fikk ikke tilgang'), linje('Kontoen din hos Forge slettes. Google-kontoen din røres ikke.'), annen];
   if (st.tilstand === 'stengt' && husk('inn')) return [linje(venter('Åpner …'))];
-  if (st.tilstand === 'venter' || (st.tilstand === 'stengt' && husk('sok') && !soknad.feil))
+  if (st.tilstand === 'venter' || (st.tilstand === 'stengt' && vilSoke() && !soknad.feil))
     return [overskrift('Venter på svar'), linje('Forespørselen er sendt fra ' + (st.epost || '') + '. Siden åpner seg når du er godkjent.'), annen, knapp('Slett forespørselen', trekkSoknad, 'btn-ghost'), feil];
   if (st.tilstand === 'stengt') return [overskrift('Forge Bakery er bare for inviterte'), linje('Du er logget inn som ' + (st.epost || '') + '. Ber du om tilgang, får den som styrer appen, navnet og e-postadressen din.'),
     knapp('Be om tilgang', beOmTilgang, 'btn btn-primary'), annen, feil];
@@ -5390,10 +5391,15 @@ function googleMerke() {
 }
 const googleKnapp = () => h('button', { class: 'btn btn-full g-knapp', disabled: skyForm.jobber ? '' : null, onClick: loggInnMedGoogle },
   googleMerke(), skyForm.jobber ? venter('Venter på Google …') : 'Logg inn med Google');
+let _innNr = 0;
 async function loggInnMedGoogle() {
+  const nr = ++_innNr;
   husk('sok', '1'); husk('nei', ''); soknad.feil = null;
   skyForm.feil = null; skyForm.jobber = true; render();
+  /* Lukker man Googles vindu, får appen ikke alltid vite det. Knappen skal likevel kunne brukes igjen. */
+  setTimeout(() => { if (nr === _innNr && skyForm.jobber) { skyForm.jobber = false; render(); } }, 5000);
   const svar = await Sky.loggInnGoogle();
+  if (nr !== _innNr) return;
   skyForm.jobber = false; skyForm.feil = svar.feil || null;
   render();
 }
