@@ -2,8 +2,8 @@
    Versjonen stemples i config.js, så appen kan vise hva den kjører. */
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const ROT = path.resolve(__dirname, '..'), UT = path.join(ROT, 'dist');
-const FILER = ['index.html', 'personvern.html', 'vilkar.html', 'sw.js', 'manifest.webmanifest', 'robots.txt', 'css/style-v2.css', 'css/fonts',
-  'icons', 'js/flytt.js', 'js/tema.js', 'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js', 'js/sky.js', 'js/app-v2.js', 'js/start.js'];
+const FILER = ['index.html', 'personvern.html', 'vilkar.html', 'sw.js', 'manifest.webmanifest', 'robots.txt', 'css/style-v2.css', 'css/velger.css', 'css/fonts',
+  'icons', 'js/flytt.js', 'js/tema.js', 'js/vendor/firebase.js', 'js/config.js', 'js/data.js', 'js/engine.js', 'js/sky.js', 'js/velger.js', 'js/app-v2.js', 'js/start.js'];
 fs.rmSync(UT, { recursive: true, force: true });
 for (const f of FILER) fs.cpSync(path.join(ROT, f), path.join(UT, f), { recursive: true });
 fs.rmSync(path.join(UT, 'icons/kilde-ikon.png'), { force: true });   // råfila til ikonene, 850 kB ingen trenger

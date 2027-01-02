@@ -959,10 +959,14 @@ function tegnKontoknapp() {
 }
 /* Ett trykk bytter mellom lyst og mørkt. «Som enheten» velges i Innstillinger. */
 function toppknapper() {
+  /* Appvelgeren (velger.js, lik i alle appene) vises bare for den som har mer enn én app. */
+  const b = (typeof Sky !== 'undefined' && Sky.bruker()) || null;
+  Velger.sett(b && { denne: 'bakery', apper: b.apper });
   const mork = document.documentElement.dataset.tema === 'mork';
   return h('div', { class: 'toppknapper' },
     h('button', { class: 'temaknapp', id: 'temaknapp', 'aria-label': mork ? 'Bytt til lys visning' : 'Bytt til mørk visning', onClick: () => { Tema.velg(mork ? 'lys' : 'mork'); render(); } },
       h('span', { 'aria-hidden': 'true' }, ikonSvg(mork ? 'dag' : 'natt'))),
+    h('span', { class: 'velgerplass', html: Velger.knapp() }),
     tegnKontoknapp());
 }
 function lukkKontomeny(fokus) {
@@ -981,7 +985,6 @@ function tegnKontomeny() {
     rad('Bakelogg', S.loggListe.length ? antall(S.loggListe.length, 'bak', 'bak') : null, til('logg')),
     rad('Innstillinger', null, til('innst')),
     b && Sky.erAdmin() ? rad('Hvem har tilgang', n ? antall(n, 'ny søknad', 'nye søknader') : null, til('tilgang')) : null,
-    b ? rad('Flere apper', null, () => { location.href = 'https://forgeas.no/'; }) : null,
     rad('Personvern', null, () => { location.href = 'personvern.html'; }),
     rad('Vilkår', null, () => { location.href = 'vilkar.html'; }),
     b ? rad('Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);

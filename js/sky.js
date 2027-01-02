@@ -104,9 +104,9 @@ async function sjekkTilgang(stille) {
     const f = d.exists() ? null : (await F.getDoc(F.doc(db, 'foresporsler', uid))).data();
     if (!konto || konto.uid !== uid) return;
     sisteFeil = null;
-    tilgang = { ok: d.exists(), admin: d.exists() && d.data().admin === true, sendt: !!f, avslatt: !!(f && f.avslatt) };
+    tilgang = { ok: d.exists(), admin: d.exists() && d.data().admin === true, sendt: !!f, avslatt: !!(f && f.avslatt), apper: (d.exists() && d.data().apper) || '' };
     try {
-      if (tilgang.ok) localStorage.setItem(TILGANG_LAGER, JSON.stringify({ uid, ok: true, admin: tilgang.admin }));
+      if (tilgang.ok) localStorage.setItem(TILGANG_LAGER, JSON.stringify({ uid, ok: true, admin: tilgang.admin, apper: tilgang.apper }));
       else localStorage.removeItem(TILGANG_LAGER);
     } catch (e) {}
   } catch (e) {
@@ -511,7 +511,7 @@ addEventListener('online', () => {
 });
 
 function bruker() {
-  return konto && tilgang && tilgang.ok ? { id: konto.uid, email: konto.email, navn: konto.displayName || '', bilde: konto.photoURL || null, admin: tilgang.admin } : null;
+  return konto && tilgang && tilgang.ok ? { id: konto.uid, email: konto.email, navn: konto.displayName || '', bilde: konto.photoURL || null, admin: tilgang.admin, apper: tilgang.admin ? 'alle' : (tilgang.apper || '').split(',') } : null;
 }
 function status() {
   if (!auth) return { tilstand: 'ukonfigurert', tekst: 'Skyen er ikke tilgjengelig i denne nettleseren.' };

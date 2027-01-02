@@ -130,6 +130,8 @@ input[type=range] { accent-color: var(--color-accent); }
 .temaknapp { width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--color-text); cursor: pointer; display: grid; place-items: center; border-radius: 999px; }
 .temaknapp span { box-sizing: border-box; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--color-kant); border-radius: 999px; background: var(--flate); }
 .temaknapp svg { width: 20px; height: 20px; }
+.velgerplass { display: contents; }
+.velgerplass .f-apper > svg { padding: 7px; border: 1px solid var(--color-kant); background: var(--flate); }
 .kontobilde { position: relative; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 999px; overflow: hidden; display: grid; place-items: center; background: var(--gull); color: #111; font-weight: 800; font-size: 16px; box-shadow: 0 0 0 1px var(--color-kant); }
 .kontobilde img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .kontoprikk { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 999px; background: var(--color-danger); border: 2px solid var(--color-bg); }
