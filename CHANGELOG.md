@@ -7,6 +7,12 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 02.01.2027: Flere kontoer på samme enhet
+
+Innstillinger, favoritter og loggutkast følger nå kontoen når flere bruker samme enhet. Ved utlogging sendes alt, og enheten starter fra standard.
+Byttes kontoen uten utlogging, legger `taOverEnheten` i `js/app-v2.js` den forrige tilstanden til side, og det som ikke var sendt, sendes når kontoen kommer tilbake.
+Test: «To brukere på samme enhet» i `tester/test-sky.js`.
+
 ## 02.01.2027: Gamle planer fornyes, og appen følger de felles valgene
 
 **Planen.** Et lagret ferdigtidspunkt ble stående for alltid, så «Start nå» kunne vise forrige ukes plan. `fornyPlan` i

@@ -5457,13 +5457,14 @@ function tegnSlettKonto() {
 async function slettKontoen() {
   if (slettK.jobber) return;
   slettK.feil = null; slettK.jobber = 'Bekreft hos Google …'; render();
+  const uid = naaKonto();
   const svar = await Sky.slettKonto(t => { slettK.jobber = t; render(); });
   slettK.jobber = null;
   if (svar.feil) { slettK.feil = svar.feil; render(); return; }
   _synkOk = false;                                 // ingenting herfra skal opp igjen
   slettK.aapen = false; _harHentetNed = false;
-  try { Object.keys(localStorage).filter(k => k.indexOf(LAGER) === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-  S = nyStandard(); if (window.__FB) window.__FB.S = S;
+  try { Object.keys(localStorage).filter(k => k.indexOf(LAGER) === 0 && !(/\.v2\.(logg|tilstand)\./.test(k) && !k.endsWith('.' + uid) && !k.endsWith('.enhet'))).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  settTilstand(nyStandard());
   skyForm.slettet = true;
   render();
 }
@@ -5826,6 +5827,62 @@ const UID_LAGER = 'forgebakery.v2.uid';
 function lagretUid() { try { return localStorage.getItem(UID_LAGER); } catch (e) { return null; } }
 function settLagretUid(uid) { try { uid ? localStorage.setItem(UID_LAGER, uid) : localStorage.removeItem(UID_LAGER); } catch (e) {} }
 
+/* ---------- Kontobytte på samme enhet ----------
+   Tilstanden på enheten hører til kontoen i UID_LAGER. Kommer en annen konto inn
+   (også når den forrige aldri ble logget ut på vanlig måte), legges den forrige
+   sitt til side FØR noe vises, hentes eller sendes. Det som ikke var sendt, tas
+   fram igjen når samme konto logger inn på enheten.
+
+   UHENTET_LAGER: kontoen har startet fra standard på denne enheten og har ikke
+   fått svar fra skyen ennå. Til det skjer, vinner skyens innstillinger alltid. */
+const UTLOGGET = '*';
+function harAndresArkiv(uid) {
+  try { return Object.keys(localStorage).some(k => k.indexOf('forgebakery.v2.logg.') === 0 && k !== LOGG_ARKIV(uid) && k !== LOGG_ARKIV(null)); } catch (e) { return false; }
+}
+const TILSIDE = uid => 'forgebakery.v2.tilstand.' + uid;
+const UHENTET_LAGER = 'forgebakery.v2.uhentet';
+function erUhentet(uid) { try { return localStorage.getItem(UHENTET_LAGER) === uid; } catch (e) { return false; } }
+function settUhentet(uid) { try { uid ? localStorage.setItem(UHENTET_LAGER, uid) : localStorage.removeItem(UHENTET_LAGER); } catch (e) {} }
+function leggTilSide(uid) {
+  // Full lagring: uten bildedata er bedre enn ingenting. Loggen har sitt eget arkiv.
+  for (const s of [() => S, () => tilSky(S)]) {
+    try { localStorage.setItem(TILSIDE(uid), JSON.stringify(Object.assign({}, s(), { oppdatert: S.oppdatert, loggListe: [], loggSlettet: [] }))); return; } catch (e) {}
+  }
+}
+function lesTilSide(uid) {
+  try { const o = JSON.parse(localStorage.getItem(TILSIDE(uid)) || 'null'); return o && normTilstand(Object.assign(nyStandard(), o)); } catch (e) { return null; }
+}
+function glemTilSide(uid) { try { localStorage.removeItem(TILSIDE(uid)); } catch (e) {} }
+function settTilstand(ny) { S = ny; if (window.__FB) window.__FB.S = S; }
+function taOverEnheten(uid) {
+  const forrige = lagretUid();
+  if (!uid || forrige === uid) return;
+  /* Uten stempel: det som er gjort på enheten uten konto, følger med inn. Unntaket
+     er en enhet der noen har logget ut. Før 02.01.2027 satte ikke utloggingen
+     merket, men da ligger loggarkivet til den kontoen igjen. */
+  if (!forrige && !erUhentet(UTLOGGET) && !harAndresArkiv(uid)) { settLagretUid(uid); return; }
+  const gammel = S, andres = {};
+  if (forrige) { if (!erUhentet(forrige)) leggTilSide(forrige); andres[forrige] = []; }
+  const eier = b => erUtenKonto(b) ? null : b.konto || forrige || uid;
+  const mine = (gammel.loggListe || []).filter(b => {
+    const e = b && eier(b);
+    if (e && e !== uid) (andres[e] = andres[e] || []).push(b);
+    return b && (!e || e === uid);
+  });
+  Object.keys(andres).forEach(e => {
+    const a = lesArkiv(e), nye = new Set(andres[e].map(b => b.id));
+    skrivArkiv(e, a.poster.filter(b => b && !nye.has(b.id)).concat(andres[e]),
+      [...new Set(a.slettet.concat(e === forrige ? gammel.loggSlettet || [] : []))]);
+  });
+  const egen = lesTilSide(uid);
+  settTilstand(egen || nyStandard());
+  S.loggListe = mine; S.loggSlettet = [];
+  settUhentet(egen ? null : uid);
+  settLagretUid(uid);
+  _forsteSvar = false; _sisteAvtrykk = dataAvtrykk(S);
+  lagre();
+}
+
 const ANON_LAGER = 'forgebakery.v2.utenkonto';
 function naaKonto() {
   const b = (typeof Sky !== 'undefined' && Sky.klar() && Sky.bruker()) || null;
@@ -5894,14 +5951,17 @@ async function loggUtTrygt() {
 
   // 1 · Opp i skyen, og verifiser. Feiler det, skjer INGENTING annet: man blir
   //     stående innlogget med alt i behold og får beskjed.
-  if (alle.length || (S.loggSlettet || []).length) {
-    await Sky.skyvNaa(tilSky(S));
+  //     Innstillingene teller også: de ligger ikke igjen på enheten etterpå.
+  if (!_synkOk) { _harHentetNed = false; await synkVedInnlogging(); }
+  if (_synkOk || !erUhentet(uid) || alle.length) {
+    if (_synkOk) await Sky.skyvNaa(tilSky(S));
     const st = Sky.status();
-    if (st.tilstand === 'feil') { skyForm.utFeil = st.tekst || ''; if (S.skjerm === 'innst') render(); else bytt('innst'); return; }
+    if (st.tilstand === 'feil' || !_synkOk) { skyForm.utFeil = st.tekst || ''; if (S.skjerm === 'innst') render(); else bytt('innst'); return; }
   }
   // 2 · Legg kontoens logg i arkivet. Den slettes ikke — den flyttes, så en
   //     innlogging uten nett fortsatt viser historikken.
   if (uid) skrivArkiv(uid, kontoens, S.loggSlettet || []);
+  if (uid && alleBilder(S).some(x => x.b.data && !x.b.sti)) leggTilSide(uid);      // bilder som ikke er lastet opp ennå
 
   /* 3 · Logg ut FØR tilstanden endres.
          Rekkefølgen er ikke kosmetikk: `lagre()` speiler opp til skyen så lenge
@@ -5911,9 +5971,11 @@ async function loggUtTrygt() {
   await Sky.loggUt();
   _harHentetNed = false;
   _synkOk = false;                // porten lukkes med kontoen
-  settLagretUid(null);
+  settLagretUid(null); settUhentet(UTLOGGET);
 
-  // 4 · Enhetens egne bak er tilbake — de var aldri kontoens.
+  // 4 · Innstillinger, favoritter og utkast var kontoens. Enhetens egne bak er
+  //     tilbake, for de var aldri kontoens.
+  settTilstand(nyStandard()); _sisteAvtrykk = dataAvtrykk(S);
   const arkivEnhet = lesArkiv(null);
   const kjent = new Set(enhetens.map(b => b.id));
   S.loggListe = enhetens.concat(arkivEnhet.poster.filter(b => b && !kjent.has(b.id)));
@@ -5926,6 +5988,8 @@ async function loggUtTrygt() {
 async function synkVedInnlogging() {
   if (_harHentetNed) return;
   _harHentetNed = true;
+  const uid = naaKonto();
+  taOverEnheten(uid);
   /* Bildedata før flettingen: skyens kopi av en post er STRIPPET (bare sti),
      og vinner den duellen, ville den lokale basen64-en forsvunnet — og bildet
      måtte lastes ned igjen fra bøtta rett etterpå. Id-en er innholdsutledet,
@@ -5942,17 +6006,7 @@ async function synkVedInnlogging() {
   // (release-review 01.08).
   if (sky && sky.feil) { _harHentetNed = false; render(); return; }
   if (!Sky.bruker()) { _harHentetNed = false; return; }
-  const uid = naaKonto();
-  /* KONTOBYTTE PÅ SAMME ENHET: er den lokale tilstanden stemplet med en ANNEN
-     uid, er innstillingene, standardbrødet og kalibreringen forrige brukers —
-     de skal ikke flettes inn i (eller vinne over) den nye kontoens rad.
-     Loggen er alt vernet av eierskapsfeltene; her vernes resten: skyen vinner
-     ubetinget, og finnes ingenting der oppe, starter kontoen fra standard i
-     stedet for å arve naboens oppsett (teknisk review 01.08 — vernet var
-     skrevet, men aldri koblet på). */
-  const forrigeUid = lagretUid();
-  const kontoByttet = !!(forrigeUid && uid && forrigeUid !== uid);
-  settLagretUid(uid);
+  if (naaKonto() !== uid) return;                  // kontoen ble byttet underveis; den nye henter selv
   /* Kontoens ARKIV (skrevet ved forrige utlogging) flettes inn igjen — det er
      hele grunnen til at utlogging flytter loggen dit i stedet for å slette
      den. Før ble det skrevet, men aldri lest: en innlogging uten nett viste
@@ -5964,12 +6018,12 @@ async function synkVedInnlogging() {
     S.loggSlettet = [...new Set([].concat(S.loggSlettet || [], arkiv.slettet || []))];
   }
   if (!sky || !sky.state) {
-    if (kontoByttet) { S = nyStandard(); if (window.__FB) window.__FB.S = S; S.loggListe = arkiv.poster.slice(); S.loggSlettet = arkiv.slettet.slice(); }
+    settUhentet(null); glemTilSide(uid);
     _synkOk = true;                                                // flettet mot (tom) sky — porten kan åpnes
     lagre(); Sky.lagreOpp(tilSky(S)); synkBilder(); render(); return;                    // ingenting oppe ennå — legg opp det lokale
   }
   const skyMs = sky.oppdatert ? new Date(sky.oppdatert).getTime() : 0;
-  const lokaltMs = kontoByttet ? -1 : (S.oppdatert || 0);          // byttet konto → skyen vinner alltid
+  const lokaltMs = erUhentet(uid) ? -1 : (S.oppdatert || 0);       // startet fra standard her → skyen vinner alltid
   // Del de lokale postene på eierskap FØR noe flettes. Bare kontoens egne skal
   // inn i kontoens logg; postene uten konto legges til side og spørres om.
   const lokalt = S.loggListe || [];
@@ -5979,9 +6033,7 @@ async function synkVedInnlogging() {
      forsvant fra kontoens logg — og ble lagt tilbake ved neste utlogging. Det
      er også grunnen til at en sletting på én enhet ikke ble borte på den andre:
      posten kom tilbake fra bøtta i stedet for å bli filtrert av gravsteinen. */
-  // Ved kontobytte: forrige brukers konto-poster (konto === en ANNEN uid) skal
-  // ikke inn i den nye kontoens logg — de tilhører raden de kom fra.
-  const mine = lokalt.filter(b => b && !erUtenKonto(b) && (!kontoByttet || !b.konto || b.konto === uid));
+  const mine = lokalt.filter(b => b && !erUtenKonto(b));
   const utenKonto = lokalt.filter(erUtenKonto);
   if (utenKonto.length) {
     const anon = lesAnon();
@@ -6027,6 +6079,7 @@ async function synkVedInnlogging() {
      ble hver henting stemplet som en ny endring, og to enheter kunne slå hverandre
      fram og tilbake uten at noen hadde gjort noe. */
   if (skyMs > lokaltMs) { S.oppdatert = skyMs; _sisteAvtrykk = dataAvtrykk(S); }
+  settUhentet(null); glemTilSide(uid);
   lagre();                 // skriv det flettede lokalt (og stempl det, hvis det endret seg)
   /* Sky-laget sender bare dokumentene som er ulike, så dette koster ingenting
      når alt er likt. */
@@ -6432,7 +6485,10 @@ function initTimere() {
 /* ---------- Start ---------- */
 if (typeof Sky !== 'undefined' && Sky.klar()) {
   let folkFor = null;               // prikken på kontobildet: søknadene hentes én gang per innlogging, og når appen hentes fram
+  let synkFor = null;
   Sky.paaEndring(() => {
+    const hvem = naaKonto();
+    if (hvem !== synkFor) { synkFor = hvem; _harHentetNed = false; _synkOk = false; taOverEnheten(hvem); }
     slippInn(); render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang();
     const styrer = Sky.erAdmin() ? Sky.bruker().id : null;
     if (styrer !== folkFor) { folkFor = styrer; folk.data = null; if (styrer) hentFolk(); }

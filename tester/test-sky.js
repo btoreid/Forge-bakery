@@ -304,6 +304,64 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await ro(a); await meny(a, 'Logg ut');
   ok('loggen er borte fra enheten', !!await vent(() => a.locator('button:has-text("Logg inn med Google")').count()) && await S(a, () => __FB.S.loggListe.length) === 0);
   ok('og bildene i mellomlageret', await S(a, () => caches.has('forgebakery-bilder')) === false);
+
+  console.log('— To brukere på samme enhet —');
+  {
+  const gi = e => fetch(FS + 'tilgang?documentId=' + e, { method: 'POST', headers: EIER, body: JSON.stringify({ fields: { admin: { booleanValue: false }, navn: { stringValue: e }, lagt: { integerValue: '1' } } }) });
+  for (const e of ['kari@test.no', 'ola@test.no', 'nils@test.no']) await gi(e);
+  const sett = (p, hyd, fav, utkast) => S(p, ([hyd, fav, utkast]) => { Object.assign(__FB.S, { hyd, favoritter: [fav], kjokkenOk: true, lgNavn: utkast }); __FB.oppdater(); }, [hyd, fav, utkast]);
+  const innstAv = async u => { const d = await dok('brukere/' + u); return d ? JSON.parse(d.fields.json.stringValue) : null; };
+  const klarSom = (p, id) => vent(() => S(p, e => { const b = Sky.bruker(); return b && b.email === e && !localStorage.getItem('forgebakery.v2.uhentet') && ['lagret', 'klar'].includes(Sky.status().tilstand) && b.id; }, id + '@test.no'));
+  const inne = async (p, id) => { await inn(p, id, id + '@test.no', id); return klarSom(p, id); };
+  const utAv = async p => { await ro(p); await meny(p, 'Logg ut'); await p.waitForSelector('button:has-text("Logg inn med Google")'); };
+  const tilstand = p => S(p, () => [__FB.S.hyd, __FB.S.favoritter.join(), __FB.S.lgNavn || '', __FB.S.loggListe.map(x => x.navn).join()].join('|'));
+
+  const annen = await enhet();
+  const ola = await inne(annen, 'ola'); await sett(annen, 68, 'mel:ola', ''); await vent(async () => (await innstAv(ola) || {}).hyd === 68);
+  const d = await enhet();
+  const kari = await inne(d, 'kari'); await sett(d, 81, 'mel:kari', 'Karis utkast'); await legg(d, 'b1000000000021', 'Karis bak');
+  await utAv(d);
+  const kariSky = await innstAv(kari);
+  ok('innstillingene er sendt før utlogging, også rett etter en endring', kariSky && kariSky.hyd === 81 && kariSky.favoritter[0] === 'mel:kari');
+  ok('og ligger ikke igjen på enheten', !(await S(d, () => localStorage.getItem('forgebakery.v2'))).includes('kari'));
+  await inne(d, 'ola');
+  ok('neste bruker får sine egne innstillinger', await tilstand(d) === '68|mel:ola||', await tilstand(d));
+  await d.waitForTimeout(2500);
+  const olaSky = await innstAv(ola);
+  ok('og de er uendret i skyen', olaSky.hyd === 68 && olaSky.favoritter.join() === 'mel:ola' && !JSON.stringify(olaSky).includes('Karis') && !(await liste('brukere/' + ola + '/bak')).length, olaSky);
+  await utAv(d);
+  const nils = await inne(d, 'nils'); await d.waitForTimeout(2000);
+  ok('en ny bruker starter fra standard', !JSON.stringify(await innstAv(nils) || {}).match(/mel:|Karis/) && await S(d, () => !__FB.S.favoritter.length && !__FB.S.loggListe.length));
+  await S(d, () => { __FB.S.kjokkenOk = true; __FB.oppdater(); }); await utAv(d);
+  await inne(d, 'kari');
+  ok('den første får alt sitt tilbake', await tilstand(d) === '81|mel:kari|Karis utkast|Karis bak', await tilstand(d));
+
+  /* Kontoen byttes uten utlogging, med endringer som ikke er sendt. */
+  await ro(d);
+  await S(d, () => { Sky.lagreOpp = () => {}; __FB.S.hyd = 83; __FB.S.loggListe = __FB.S.loggListe.concat([{ id: 'b1000000000022', laget: 1000000000022, endret: Date.now(), navn: 'Ikke sendt', kar: 5, dato: '2.1.2026', grov: '0', hyd: '70', loft: 80, dose: '1', bilder: [], konto: Sky.bruker().id }]); __FB.oppdater(); });
+  await d.reload({ waitUntil: 'commit' }).catch(() => {});
+  await d.waitForSelector('#bunnmeny button'); 
+  ok('usendte endringer sendes ved neste oppstart', !!await vent(async () => (await innstAv(kari)).hyd === 83 && (await liste('brukere/' + kari + '/bak')).length === 2));
+  await ro(d); await S(d, () => { Sky.lagreOpp = () => {}; __FB.S.hyd = 85; __FB.S.loggListe = __FB.S.loggListe.map(x => x.navn === 'Ikke sendt' ? { ...x, notat: 'usendt', endret: Date.now() + 1000 } : x); __FB.oppdater(); });
+  await inne(d, 'ola');
+  ok('bytte uten utlogging blander heller ikke', await tilstand(d) === '68|mel:ola||' && (await innstAv(ola)).hyd === 68, await tilstand(d));
+  await d.reload(); await d.waitForSelector('#bunnmeny button'); await ro(d);
+  ok('det som ikke var sendt, ligger ikke hos neste bruker', await tilstand(d) === '68|mel:ola||' && !(await liste('brukere/' + ola + '/bak')).length, await tilstand(d));
+  await utAv(d); await inne(d, 'kari');
+  ok('og sendes når eieren kommer tilbake', !!await vent(async () => (await innstAv(kari)).hyd === 85 && JSON.stringify(await liste('brukere/' + kari + '/bak')).includes('usendt')), await tilstand(d));
+
+  /* Enheter uten stempel. */
+  await gi('siri@test.no');
+  const ny = await enhet();
+  await sett(ny, 72, 'mel:uten', '');
+  const siri = await inne(ny, 'siri');
+  ok('oppsett gjort uten konto følger med inn i en ny konto', await tilstand(ny) === '72|mel:uten||' && !!await vent(async () => (await innstAv(siri) || {}).hyd === 72), await tilstand(ny));
+  const arv = await enhet();
+  await sett(arv, 90, 'mel:fremmed', ''); await S(arv, () => localStorage.setItem('forgebakery.v2.logg.annen', '{"poster":[],"slettet":[]}'));
+  await inne(arv, 'ola'); await arv.waitForTimeout(2000);
+  ok('en enhet der en annen har logget ut før, gjør ikke det', await tilstand(arv) === '68|mel:ola||' && (await innstAv(ola)).hyd === 68, await tilstand(arv));
+  }
+
   ok('ingen JS-feil', !jsFeil.length, jsFeil);
   await browser.close();
   console.log(feil ? '\n' + feil + ' TESTER RØDE' : '\nALLE TESTER GRØNNE');
