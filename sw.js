@@ -38,7 +38,7 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb21';
+const VERSJON = 'forgebakery-fb22';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 

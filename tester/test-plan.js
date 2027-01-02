@@ -27,6 +27,10 @@ const DOGN = 86400000;
   ok('fornyelsen teller ikke som en endring ved synk', await p.evaluate(() => JSON.parse(localStorage.getItem('forgebakery.v2')).oppdatert) === 5);
   await p.close();
 
+  p = await aapne({ tidModus: 'start', ferdigMs: Date.now() - 6 * DOGN, stegKvitt: { elt: { ing: { Honning: false }, ok: null, hoppet: false, notat: '', avvikOk: false } } });
+  ok('avhukinger som er tatt bort igjen, holder ikke på den gamle planen', /I dag/.test(await stripe(p)), await stripe(p));
+  await p.close();
+
   const ferdig = new Date(Date.now() - 6 * DOGN); ferdig.setHours(15, 30, 0, 0);
   p = await aapne({ tidModus: 'ferdig', ferdigMs: ferdig.getTime() });
   let t = await p.evaluate(() => [__FB.S.ferdigMs, __FB.planStart()]);

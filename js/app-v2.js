@@ -1073,7 +1073,9 @@ function standardFerdig() {
    dette viste «Start nå» forrige ukes plan. Seks timer etter at brødet skulle
    vært klart regnes planen som over. Er det huket av steg, eller går en timer,
    røres den ikke: da sier toppen at planen er gammel i stedet. */
-const bakIGang = () => Object.keys(S.stegKvitt || {}).length > 0 || (S.timere || []).some(t => !t.ringt);
+/* Et steg der alle hakene er tatt bort igjen, ligger fortsatt i lista, men er tomt. */
+const iBruk = v => !!v && (typeof v === 'object' ? Object.values(v).some(iBruk) : true);
+const bakIGang = () => iBruk(S.stegKvitt) || (S.timere || []).some(t => !t.ringt);
 const planErOver = K => S.ferdigMs != null && S.ferdigMs + (K.kjolT + 6) * 3600000 < Date.now();
 const planErGammel = K => planErOver(K) && bakIGang();
 let _autoStart = null;   // «Start nå» som er fornyet av seg selv, følger klokka til noen rører planen
