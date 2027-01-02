@@ -45,6 +45,10 @@ const PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AA
     }
     await c.close();
   }
+  const c = await b.newContext({ serviceWorkers: 'block' }), p = await c.newPage(); p.on('pageerror', e => js.push(String(e)));
+  await p.addInitScript(() => { window.__FB_TEST_INGEN_PORT = true; }); await p.route('**/hold.js*', r => r.abort());
+  await p.goto(process.env.FB_URL || 'http://localhost:8123/');
+  ok('appen åpner også når hold.js ikke ble hentet', await p.locator('#bunnmeny > button').count() === 7 && await p.evaluate(() => !window.Hold));
   ok('ingen JS-feil', !js.length, js);
   await b.close(); console.log(feil ? feil + ' FEIL' : 'Alt grønt'); process.exit(feil ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

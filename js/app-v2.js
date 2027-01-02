@@ -597,7 +597,7 @@ function render() {
   // trygt hoppes over.
   if (_rendrer) return;
   // Holdes en sletteknapp inne, venter opptegningen til den er sluppet (hold.js).
-  if (Hold.holder) { Hold.etter(render); return; }
+  if (window.Hold && Hold.holder) { Hold.etter(render); return; }
   _rendrer = true;
   try { renderInner(); }
   catch (e) {
