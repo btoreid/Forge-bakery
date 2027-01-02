@@ -6062,7 +6062,7 @@ async function planleggVarsel(t) {
   try {
     await reg.showNotification('Forge Bakery', {
       tag: 'baketimer-' + t.id, body: t.navn,
-      icon: 'icons/icon-192-v3.png', badge: 'icons/icon-192-v3.png',
+      icon: 'icons/icon-192-v4.png', badge: 'icons/icon-192-v4.png',
       vibrate: [300, 120, 300, 120, 300], requireInteraction: true, renotify: true,
       showTrigger: new TimestampTrigger(t.slutt),
       data: { stegId: t.stegId || null, timerId: t.id }
@@ -6077,7 +6077,7 @@ async function visVarselNaa(t) {
   try {
     const reg = await navigator.serviceWorker.ready;
     await reg.showNotification('Forge Bakery', {
-      tag: 'baketimer-' + t.id, body: t.navn, icon: 'icons/icon-192-v3.png', badge: 'icons/icon-192-v3.png',
+      tag: 'baketimer-' + t.id, body: t.navn, icon: 'icons/icon-192-v4.png', badge: 'icons/icon-192-v4.png',
       vibrate: [300, 120, 300, 120, 300], requireInteraction: true,
       data: { stegId: t.stegId || null, timerId: t.id }
     });
