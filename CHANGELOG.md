@@ -7,6 +7,10 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 02.01.2027 — Nytt appikon
+
+Ambolten har fått et aks (`icons/*-v4.png`, ferdige filer, ikke laget av `lag-ikoner.js`). `-v3` er beholdt for installerte apper.
+
 ## 01.01.2027 — Samme vei inn som på forgeas.no, og invitasjon med lenke
 
 Forsiden, ventesiden og svaret ser ut som på forgeas.no (`helSide`, `tegnVenter` i `js/app-v2.js`). Forespørselen sendes når man logger inn.
