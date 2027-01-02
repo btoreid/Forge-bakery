@@ -138,6 +138,7 @@ input[type=range] { accent-color: var(--color-accent); }
 #kontomeny { position: absolute; inset: 0; z-index: 60; }
 .km-panel { position: absolute; width: min(340px, calc(100% - 20px)); max-height: 80%; overflow-y: auto; box-sizing: border-box; padding: 8px; background: var(--flate); border: 1px solid var(--color-kant); border-radius: 14px; animation: menyNed .2s var(--kurve); }
 .km-panel.staar { animation: none; }
+@keyframes menyOpp { from { transform: translateY(8px); opacity: 0; } }
 @keyframes menyNed { from { transform: translateY(-8px); opacity: 0; } }
 .km-hode { display: flex; align-items: center; gap: 12px; padding: 8px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--color-neutral-200); }
 .km-hode > div { min-width: 0; }
@@ -1139,8 +1140,6 @@ body:has(> .side) { background: var(--bg); }
   #telefon > .bunnmeny:empty { display: none; }
 
   .topp { grid-area: topp; padding: 16px 32px 12px; }
-  #telefon > .toppknapper { grid-row: 2; grid-column: 1 / -1; justify-self: end; margin: 16px 24px 0 0; z-index: 40; }
-  #telefon:has(> .bunnmeny:empty) > .toppknapper { display: none; }
   .innhold.s-logg > div:not(.spalter), .innhold.s-tilgang > div { max-width: 860px; }
   .topp h1 { font-size: 1.6rem; }
   .innhold { grid-area: innhold; padding: 24px 32px 32px; }
@@ -1167,7 +1166,11 @@ body:has(> .side) { background: var(--bg); }
   .bunnmeny > button.paa { background: var(--valgt); color: var(--ord); font-weight: 800; }
   .bunnmeny > button.paa .ikon { background: none; color: inherit; }
   /* Mål i px og festet nederst: knappene står stille mens teksten vokser rundt dem. */
-  .tekstvalg { margin-top: auto; position: sticky; bottom: 0; width: 196px; flex: 0 0 auto; padding: 14px 0 0 12px; background: var(--color-neutral-100); }
+  .menyfot { margin-top: auto; position: sticky; bottom: 0; width: 196px; flex: 0 0 auto; padding: 14px 0 0 12px; background: var(--color-neutral-100); }
+  .menyfot .toppknapper { justify-content: space-between; margin: 12px 0 0; padding: 0 4px; }
+  .km-panel.opp { animation-name: menyOpp; }
+  /* Velgeren er felles for alle appene og åpner seg nedover. Her står knappen nederst. */
+  .f-velger { position: fixed !important; top: auto !important; right: auto !important; bottom: var(--velger-bunn, 76px); left: 14px; max-height: calc(100vh - var(--velger-bunn, 76px) - 12px) !important; animation-name: menyOpp; }
   .tv-navn { font-size: 14px; line-height: 18px; font-weight: 700; color: var(--color-neutral-600); margin-bottom: 6px; }
   .tv-rad { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .tv-rad button { width: 52px; height: 48px; padding: 0; border: 1px solid var(--color-kant); border-radius: 12px; background: var(--flate); color: var(--color-accent-700); font-size: 17px; font-weight: 800; cursor: pointer; }
@@ -1235,7 +1238,7 @@ body:has(> .side) { background: var(--bg); }
     width: clamp(344px, 21.5rem, 30vw); overflow-y: auto; border-top: none; border-left: 1px solid var(--color-neutral-200);
     background: var(--flate); padding: 22px 22px 28px;
   }
-  .sidefelt h2 { position: sticky; top: -22px; z-index: 1; padding: 22px 100px 14px 0; margin: -22px 0 0; background: var(--flate); font-family: var(--font-heading); font-weight: 400; font-size: 1.2rem; }
+  .sidefelt h2 { position: sticky; top: -22px; z-index: 1; padding: 22px 0 14px; margin: -22px 0 0; background: var(--flate); font-family: var(--font-heading); font-weight: 400; font-size: 1.2rem; }
   .sidefelt .ark-tittel { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-neutral-600); font-weight: 800; margin-bottom: 6px; }
   .sidefelt .nokkeltall { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
   .sidefelt .nokkeltall div { background: var(--color-neutral-100); border-radius: var(--radius-md); padding: 10px 12px; }
@@ -1256,7 +1259,7 @@ body:has(> .side) { background: var(--bg); }
 :root{color-scheme:light;--meny:#fff;--gull:#F9A800;--pa-gull:#111;--bg:#f2f2ee;--flate:#fff;--flate-2:#ebebe6;--blekk:#111;--dempet:#484843;--linje:#dfdfd9;--kant:#82827a;--gull-kant:#8a5d00;--ord:#111;--valgt:#fff0cc;--ok:#1f6b43;--ok-bg:#e6f0e9;--fare:#8e1f1a;--fare-bg:#fbe3e0;--obs:#86472b;--obs-bg:#f6ebe5;--bak:#0005;--color-bg:var(--bg);--color-text:var(--blekk);--color-accent:var(--gull);--color-accent-100:var(--valgt);--color-accent-200:#e9d9ae;--color-accent-300:#d9b65c;--color-accent-500:var(--gull);--color-accent-700:#111;--color-accent-900:#111;--color-accent-solid:var(--gull);--color-accent-2:#1f6b43;--color-accent-2-100:#e6f0e9;--color-accent-2-200:#e6f0e9;--color-accent-2-300:#1f6b43;--color-accent-2-500:#1f6b43;--color-accent-2-600:#1f6b43;--color-accent-2-700:#1f6b43;--color-accent-2-900:#1f6b43;--color-neutral-100:var(--flate-2);--color-neutral-200:var(--linje);--color-neutral-300:var(--linje);--color-neutral-400:var(--kant);--color-neutral-500:var(--dempet);--color-neutral-600:var(--dempet);--color-neutral-700:var(--dempet);--color-neutral-800:var(--blekk);--color-kant:var(--kant);--color-kant-svak:var(--linje);--color-danger:var(--fare);--font-heading:Outfit,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif;--radius-knapp:12px;--natt:#dcdcd6;--morgen:#fff0cc;--dag:#fbe0a0;--kveld:#f3cf85;--pa-ok:#fff;--logo:url(../icons/logo-lys.svg)}
 :root[data-tema=mork]{color-scheme:dark;--meny:#0f0f0f;--gull:#F9A800;--pa-gull:#111;--bg:#0f0f0f;--flate:#1a1a1a;--flate-2:#2a2a28;--blekk:#f5f5f2;--dempet:#c6c6be;--linje:#333;--kant:#77776f;--gull-kant:#F9A800;--ord:#F9A800;--valgt:#33270a;--ok:#7fcf9c;--ok-bg:#17281e;--fare:#ffc2b8;--fare-bg:#4a1f1b;--obs:#e3b199;--obs-bg:#2b201b;--bak:#000b;--color-bg:var(--bg);--color-text:var(--blekk);--color-accent:var(--gull);--color-accent-100:var(--valgt);--color-accent-200:#4d3a0e;--color-accent-300:#7a5a12;--color-accent-500:var(--gull);--color-accent-700:#F9A800;--color-accent-900:#F9A800;--color-accent-solid:var(--gull);--color-accent-2:#7fcf9c;--color-accent-2-100:#17281e;--color-accent-2-200:#17281e;--color-accent-2-300:#7fcf9c;--color-accent-2-500:#7fcf9c;--color-accent-2-600:#7fcf9c;--color-accent-2-700:#7fcf9c;--color-accent-2-900:#7fcf9c;--color-neutral-100:var(--flate-2);--color-neutral-200:var(--linje);--color-neutral-300:var(--linje);--color-neutral-400:var(--kant);--color-neutral-500:var(--dempet);--color-neutral-600:var(--dempet);--color-neutral-700:var(--dempet);--color-neutral-800:var(--blekk);--color-kant:var(--kant);--color-kant-svak:var(--linje);--color-danger:var(--fare);--font-heading:Outfit,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif;--radius-knapp:12px;--natt:#1a1a1a;--morgen:#33270a;--dag:#4d3a0e;--kveld:#3d2f10;--pa-ok:#111;--logo:url(../icons/logo-mork.svg)}
 body{background:var(--bg)}h1,h2,.valgkort .tittel,.brodvalg-hoved .tittel,.plankort .p-navn,.skyver-verdi,.stegkort .hovedtall,.tidstepper .kl,.port-tittel{font-weight:800!important}
-.topp h1 .steg-tall{background:var(--flate-2);color:var(--dempet)}.varsel:not(.fare):not(.info){color:var(--blekk);border-color:var(--kant)}.btn-primary{border-color:var(--gull-kant)}.graf-elt{fill:var(--gull)}.varsel:not(.fare):not(.info){background:none}.port-logo .flogo{width:300px;max-width:80vw;aspect-ratio:2430/232;margin:24px auto 18px;background:var(--logo) center/contain no-repeat}@media(min-width:960px){.bunnmeny,.tekstvalg{background:var(--meny)!important}}
+.topp h1 .steg-tall{background:var(--flate-2);color:var(--dempet)}.varsel:not(.fare):not(.info){color:var(--blekk);border-color:var(--kant)}.btn-primary{border-color:var(--gull-kant)}.graf-elt{fill:var(--gull)}.varsel:not(.fare):not(.info){background:none}.port-logo .flogo{width:300px;max-width:80vw;aspect-ratio:2430/232;margin:24px auto 18px;background:var(--logo) center/contain no-repeat}@media(min-width:960px){.bunnmeny,.menyfot{background:var(--meny)!important}}
 .topp-rad .kontobilde,.kontobilde{background:var(--gull);color:#111}
 .temavalg{margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.temavalg button{min-height:48px;padding:6px 8px;border:1px solid var(--kant);border-radius:12px;background:var(--flate);color:var(--blekk);font:inherit;font-weight:600;cursor:pointer}.temavalg button[aria-pressed=true]{border:2px solid var(--gull-kant);background:var(--valgt);font-weight:800}
 .side .merknad{background:none;border:1px solid var(--obs);color:var(--obs)}

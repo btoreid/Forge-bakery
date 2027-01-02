@@ -7,6 +7,11 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 02.01.2027: Knappene for visning, apper og konto ligger nederst i menyen på PC
+
+De lå oppå Deigregnskap. Nå står de under Tekststørrelse (`.menyfot`), og menyene fra dem åpner seg oppover. Telefonen er som før.
+`velger.js` er felles og uendret; retningen på PC settes i `css/style-v2.css` med `--velger-bunn`.
+
 ## 02.01.2027: Flere kontoer på samme enhet
 
 Innstillinger, favoritter og loggutkast følger nå kontoen når flere bruker samme enhet. Ved utlogging sendes alt, og enheten starter fra standard.

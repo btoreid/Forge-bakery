@@ -21,7 +21,7 @@ const rad = (id, apper, admin) => fetch('http://127.0.0.1:8080/v1/projects/' + P
     if (await p.locator('button:has-text("Lag oppskriften min")').count()) await p.click('button:has-text("Lag oppskriften min")');
     await p.waitForSelector('#kontoknapp'); return p;
   };
-  const plass = p => p.evaluate(() => { const l = ['.topp-rad h1', '#temaknapp', '.f-apper', '#kontoknapp'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return document.documentElement.scrollWidth <= innerWidth && l.slice(1).every((r, i) => r.width >= 44 && r.right <= innerWidth && (!i || r.left >= l[i].right - 1)) ? '' : l.map(r => [Math.round(r.left), Math.round(r.right)]).join(' '); });
+  const plass = p => p.evaluate(() => { const l = [innerWidth < 960 ? '.topp-rad h1' : '.bunnmeny', '#temaknapp', '.f-apper', '#kontoknapp'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return document.documentElement.scrollWidth <= innerWidth && l.slice(1).every((r, i) => r.width >= 44 && r.right <= innerWidth && (!i || r.left >= l[i].right - 1) && (innerWidth < 960 || r.right <= l[0].right && r.bottom <= innerHeight)) ? '' : l.map(r => [Math.round(r.left), Math.round(r.right)]).join(' '); });
   await rad('en' + R, ''); let p = await inne('en' + R); await p.waitForTimeout(500); ok('med én app vises ikke knappen', await p.isHidden('.f-apper'));
   await rad('en' + R, 'bakery,games'); await p.reload(); ok('knappen kommer neste gang appen åpnes når man får en app til', await p.waitForSelector('.f-apper', { state: 'visible' }).then(() => true, () => false));
   await p.click('.f-apper'); ok('bare egne apper', (await p.locator('.f-velger li a').allInnerTexts()).join() === 'Forge Bakery,Forge Games');

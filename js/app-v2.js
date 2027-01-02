@@ -855,12 +855,6 @@ function renderInner() {
   if (tt) toppBarn.push(tt);
   const paaToppen = document.activeElement && /^(konto|tema)knapp$/.test(document.activeElement.id) ? document.activeElement.id : null;
   byId('topp').replaceChildren(...toppBarn);
-  /* På PC-en står kontobildet på samme sted på alle skjermer, også der
-     deigregnskapet ligger til høyre. */
-  const pcKnapp = document.querySelector('#telefon > .toppknapper');
-  if (pcKnapp) pcKnapp.remove();
-  if (erPC.matches) byId('telefon').appendChild(toppknapper());
-  if (paaToppen) byId(paaToppen).focus();
   settTidslinje(erPC.matches ? tegnTidslinje(K) : null);
 
   // Bevar scroll (teknisk #1) og fokus/markør (teknisk #2) over re-render.
@@ -926,15 +920,21 @@ function renderInner() {
   byId('bunnmeny').replaceChildren(...SKJERMER.filter(s => !s.konto).map(s =>
     h('button', { class: s.id === S.skjerm ? 'paa' : '', 'aria-current': s.id === S.skjerm ? 'page' : null, onClick: () => bytt(s.id) },
       h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(s.id)), s.navn)));
-  const tekstvalg = tegnTekstvalg();
-  if (tekstvalg) byId('bunnmeny').appendChild(tekstvalg);
+  /* På PC-en ligger knappene nederst i menyen, sammen med tekststørrelsen. Der
+     står de likt på alle skjermer, og menyene fra dem åpner seg oppover. */
+  if (erPC.matches) {
+    const fot = h('div', { class: 'menyfot' }, tegnTekstvalg(), toppknapper());
+    byId('bunnmeny').appendChild(fot);
+    document.documentElement.style.setProperty('--velger-bunn', Math.round(innerHeight - fot.lastChild.getBoundingClientRect().top + 6) + 'px');
+  }
+  if (paaToppen && byId(paaToppen)) byId(paaToppen).focus({ preventScroll: true });
   tegnKontomeny();
   tegnGrafer();
   merkEndringer();
 }
 
 /* ---------- Kontobildet og menyen bak det ----------
-   Likt i alle appene mine: øverst til høyre, med eget innhold først, så
+   Likt i alle appene mine: øverst til høyre på telefonen, nederst i menyen på PC, med eget innhold først, så
    innstillinger, tilgang, personvern og utlogging. Bildet kommer fra
    Google-kontoen. Forbokstaven ligger under og vises når bildet mangler. */
 let _kontoAapen = false, _forrige = 'brodet';
@@ -990,7 +990,10 @@ function tegnKontomeny() {
     rad('Vilkår', null, () => { location.href = 'vilkar.html'; }),
     b ? rad('Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);
   const r = knapp.getBoundingClientRect(), t = byId('telefon').getBoundingClientRect();
-  meny.style.top = (r.bottom - t.top + 6) + 'px'; meny.style.right = Math.max(10, t.right - r.right) + 'px';
+  if (erPC.matches) {
+    meny.classList.add('opp'); meny.style.left = '14px';
+    meny.style.bottom = (t.bottom - r.top + 6) + 'px'; meny.style.maxHeight = (r.top - t.top - 18) + 'px';
+  } else { meny.style.top = (r.bottom - t.top + 6) + 'px'; meny.style.right = Math.max(10, t.right - r.right) + 'px'; }
   const lag = h('div', { id: 'kontomeny', onClick: e => { if (e.target.id === 'kontomeny') lukkKontomeny(); } }, meny);
   if (gml) gml.replaceWith(lag); else byId('telefon').appendChild(lag);
 }

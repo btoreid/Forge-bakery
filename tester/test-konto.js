@@ -19,7 +19,8 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e !== und
       return [Math.round(innerWidth - r.right), Math.round(r.top), r.width, r.height].join();
     }));
     ok('kontobildet står på samme sted på alle skjermer', new Set(plasser).size === 1, plasser);
-    ok('trykkflaten er 44 px, øverst til høyre', /,44,44$/.test(plasser[0]) && +plasser[0].split(',')[0] < 40, plasser[0]);
+    if (viewport.width < 960) ok('trykkflaten er 44 px, øverst til høyre', /,44,44$/.test(plasser[0]) && +plasser[0].split(',')[0] < 40, plasser[0]);
+    else ok('trykkflaten er 44 px, nederst i menyen til venstre', /,44,44$/.test(plasser[0]) && viewport.width - plasser[0].split(',')[0] < 224 && viewport.height - plasser[0].split(',')[1] < 80, plasser[0]);
     await p.evaluate(() => { __FB.S.skjerm = 'deigen'; __FB.oppdater(); });
     await p.click('#kontoknapp');
     const m = await p.evaluate(() => { const r = document.querySelector('.km-panel').getBoundingClientRect(); return { v: r.left, h: innerWidth - r.right, b: innerHeight - r.bottom, rader: [...document.querySelectorAll('.km-rad')].map(e => e.innerText) }; });
