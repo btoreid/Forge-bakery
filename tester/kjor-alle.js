@@ -19,6 +19,7 @@ const SUITER = [
   ['test-cache', 'Cache: refresh gir ny kode uten tømming'],
   ['test-sky', 'Firebase: tilgang, synk, bilder, overføring, deling (krever emulatorene)'],
   ['test-velger', 'Appvelgeren, knappen med ni prikker (krever emulatorene)'],
+  ['test-dor', 'Felles innlogging gjennom forgeas.no (krever emulatorene)'],
   ['test-varsel', 'Varsel på låst telefon (krever emulatorene og npm install i varsel/)']
 ];
 

@@ -34,6 +34,7 @@ const BILDECACHE = 'forgebakery-bilder';
 const TILGANG_LAGER = 'forgebakery.v2.tilgang';
 
 let auth = null, db = null, lager = null;
+let inn = null;                 // felles innlogging gjennom forgeas.no
 let konto = null;               // innlogget hos Google (kan mangle tilgang)
 let tilgang = null;             // null = ukjent | {ok, admin, sendt, avslatt}
 let sesjonSjekket = false;
@@ -60,6 +61,8 @@ function init() {
       persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence],
       popupRedirectResolver: F.browserPopupRedirectResolver
     });
+    /* Virker den ikke, brukes appens egen innlogging. Lokalt er den av, så testene ikke spør forgeas.no. */
+    inn = F.dorInn(lokalt ? window.__FB_DOR : window.FB_CONFIG.dor, { inne: () => auth.currentUser, medBevis: t => F.signInWithCredential(auth, F.GoogleAuthProvider.credential(t)) });
     db = F.getFirestore(app);
     lager = F.getStorage(app);
     lager.maxOperationRetryTime = lager.maxUploadRetryTime = 20000;
@@ -74,7 +77,10 @@ function init() {
 
   /* Henger nettet, skal ingen bli stående på oppstartsbildet. */
   setTimeout(() => { if (!sesjonSjekket) { sesjonSjekket = true; varsle(); } }, 6000);
+  let hadde = false;
   F.onAuthStateChanged(auth, async u => {
+    /* Har man nettopp logget inn på forgeas.no eller i en annen app, kommer man rett inn. */
+    if (u) hadde = true; else if (!hadde && await inn.rett()) return;
     const foer = konto && konto.uid;
     konto = u || null;
     if (!konto || konto.uid !== foer) { kjentInnst = null; kjentBak = new Map(); tilgang = null; stoppKo(); }
@@ -118,6 +124,7 @@ async function sjekkTilgang(stille) {
 }
 async function beOmTilgang() {
   if (!konto) return { feil: 'Du må være logget inn.' };
+  inn.selv();
   try {
     await F.setDoc(F.doc(db, 'foresporsler', konto.uid),
       { epost: epostId(konto.email), navn: String(konto.displayName || '').slice(0, 100), laget: Date.now(), varslet: false });
@@ -146,6 +153,7 @@ async function trekk() {
   const u = auth && auth.currentUser;
   if (!u) return {};
   try { await F.deleteDoc(F.doc(db, 'foresporsler', u.uid)); } catch (e) { return { feil: norsk(e) }; }
+  await inn.ut();
   await F.deleteUser(u).catch(loggUt);
   return {};
 }
@@ -209,6 +217,7 @@ async function slettKonto(si) {
     await F.deleteDoc(F.doc(db, 'foresporsler', uid));
     await F.deleteDoc(F.doc(db, 'tilgang', epostId(u.email)));
     si('Sletter kontoen …');
+    await inn.ut();
     await F.deleteUser(u);
   } catch (e) { return { feil: 'Ikke alt ble slettet. ' + norsk(e) }; }
   try { localStorage.removeItem(TILGANG_LAGER); await caches.delete(BILDECACHE); } catch (e) {}
@@ -234,18 +243,20 @@ function norsk(feil) {
 async function loggInnGoogle() {
   if (!auth) return { feil: 'Innlogging virker ikke i denne nettleseren.' };
   try {
+    const felles = inn.fraKlikk();
+    if (felles) { await felles; return {}; }
     const p = new F.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
     await F.signInWithPopup(auth, p);
     return {};
-  } catch (e) { return { feil: norsk(e) }; }
+  } catch (e) { return { feil: norsk(e), avbrutt: /popup-closed|cancelled-popup|user-cancelled/.test((e && e.code) || '') }; }
 }
 async function loggUt() {
   stoppKo();
   await Promise.race([glemVarsel(), new Promise(f => setTimeout(f, 4000))]);
   try { localStorage.removeItem(TILGANG_LAGER); } catch (e) {}
   try { await caches.delete(BILDECACHE); } catch (e) {}
-  if (auth) await F.signOut(auth);
+  if (auth) { await inn.ut(); await F.signOut(auth); }
 }
 
 /* ---------- Delt maskinkalibrering ----------
@@ -527,6 +538,7 @@ window.Sky = {
   sesjonSjekket: () => sesjonSjekket,
   paaEndring: cb => lyttere.push(cb), paaForeldet: cb => foreldetLyttere.push(cb),
   loggInnGoogle, loggUt, slettKonto,
+  avSegSelv: () => !!inn && inn.avSegSelv,   // kom rett inn uten å trykke: da sendes ingen forespørsel av seg selv
   hentTilganger, giTilgang, avslaa, fjernTilgang,
   kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
   sjekkTilgang, hentNed, harNytt, lagreOpp, skyvNaa, slettede, ryddSlettede,

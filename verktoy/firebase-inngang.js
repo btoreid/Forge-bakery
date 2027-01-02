@@ -6,4 +6,6 @@ export { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, reauthenticateWithPopup, deleteUser, connectAuthEmulator } from 'firebase/auth';
 export { getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, setDoc, deleteDoc, runTransaction } from 'firebase/firestore/lite';
 export { getStorage, connectStorageEmulator, ref, uploadBytes, getBlob, getMetadata, deleteObject, listAll } from 'firebase/storage';
+/* Felles innlogging gjennom forgeas.no. Filen kopieres fra btoreid/forgeas og endres der. */
+export { dorInn } from './dor.js';
 export { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
