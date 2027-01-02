@@ -246,7 +246,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
       // Overskriften ligger i TOPPFELTET nå, ikke som en seksjonstittel i
       // innholdet — stegtallet og tittelen deler én linje for å spare plass.
       overskrift: /hva skal du bake\?/i.test(document.getElementById('topp').textContent),
-      stegTall: /1( av |\/)5/.test(document.getElementById('topp').textContent),
+      stegTall: /1 av \/5/.test(document.getElementById('topp').textContent),
       ingenStart: !/Start fra forvalget/.test(t),
       tegninger: document.querySelectorAll('svg.brodsvg').length,
       infoknapper: document.querySelectorAll('.brodvalg .info-ring').length,

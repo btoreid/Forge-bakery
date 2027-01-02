@@ -13,6 +13,7 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 `js/app-v2.js` flytter en plan som er over (klar for mer enn seks timer siden) til nå, eller til samme klokkeslett på neste
 mulige dag. Det teller ikke som en endring ved synk. Er steg huket av, røres planen ikke: da står «Gammel plan» øverst.
 Knappen sier når bakingen startet, når det ikke er nå.
+Måne/sol-knappen ved kontobildet bytter mellom lys og mørk visning.
 
 **Felles utseende.** Valgte kort, brikker og aktiv menyrad har svak gul flate og kant i mørk gull, uten grønn eller svart.
 Kontomenyen er ren tekst i fast rekkefølge. Ingen sprett i bevegelsene. Opplysningsbokser har nøytral kant.
@@ -20,6 +21,10 @@ Installering, versjon og oppdatering ligger i Innstillinger. De gamle skriftene 
 
 **Lesbarhet.** Ingen tekst under 12 px. Grafen i kortene tegnes i kortets egen bredde (`.graf-flate`, `_tegn`), så teksten ikke krymper.
 Test: `tester/test-plan.js`.
+
+## 02.01.2027 — Nytt appikon
+
+Ambolten har fått et aks (`icons/*-v4.png`, ferdige filer, ikke laget av `lag-ikoner.js`). `-v3` er beholdt for installerte apper.
 
 ## 01.01.2027 — Samme vei inn som på forgeas.no, og invitasjon med lenke
 

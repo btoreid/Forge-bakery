@@ -38,7 +38,7 @@
    Hev VERSJON ved endringer her; det er den som rydder gamle
    cacher i `activate`.
    ============================================================ */
-const VERSJON = 'forgebakery-fb19';
+const VERSJON = 'forgebakery-fb20';
 /* Bildene fra loggen (sky.js). Skal overleve en ny versjon av workeren. */
 const BILDECACHE = 'forgebakery-bilder';
 
@@ -51,7 +51,7 @@ const APPFILER = [
 
 /* Appskallet: nok til at appen starter uten nett. */
 const SKALL = ['./', 'index.html',
-  'icons/icon-192-v3.png', 'icons/icon-512-v3.png', 'icons/maskable-512-v3.png', 'icons/apple-touch-icon-v3.png',
+  'icons/icon-192-v4.png', 'icons/icon-512-v4.png', 'icons/maskable-512-v4.png', 'icons/apple-touch-icon-v4.png',
   'css/fonts/outfit.woff2', 'css/fonts/inter.woff2', 'icons/logo-lys.svg', 'icons/logo-mork.svg', 'icons/google-g.png',
   'manifest.webmanifest'].concat(APPFILER);
 
@@ -138,7 +138,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification('Forge Bakery', {
     body: d.tekst || 'Et steg i bakingen er klart.',
     tag: timer ? 'baketimer-' + d.id : 'steg-' + (d.id || ''),
-    icon: 'icons/icon-192-v3.png', badge: 'icons/icon-192-v3.png',
+    icon: 'icons/icon-192-v4.png', badge: 'icons/icon-192-v4.png',
     vibrate: [300, 120, 300, 120, 300], requireInteraction: true, renotify: !timer,
     timestamp: +d.tid || Date.now(),
     data: timer ? { timerId: d.id } : { stegId: d.type === 'steg' ? d.id : null }

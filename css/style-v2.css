@@ -1273,3 +1273,4 @@ body.hel #telefon>.innhold{padding:0;scrollbar-gutter:auto}body.hel #telefon>.in
 @media(max-width:340px){.bunnmeny>button{letter-spacing:-.03em}}
 .kort-num+:is(.installer,.btn){margin-top:10px}
 .steg-tall i{font-style:normal;white-space:pre}.steg-tall .strek{display:none}@media(max-width:430px){.topp h1{font-size:1.15rem}.steg-tall i{display:none}.steg-tall .strek{display:inline}}
+@media (max-width: 430px) { .temavalg button { padding-inline: 4px; font-size: .9rem; white-space: nowrap; } }
