@@ -414,8 +414,7 @@ const SKJERMER = [
   { id: 'oppslag',    navn: 'Oppslag',    tittel: 'Oppslag' },
   /* `konto`: ligger i menyen bak kontobildet, ikke i bunnmenyen. */
   { id: 'logg',       navn: 'Bakelogg',   tittel: 'Bakeloggen', konto: true },
-  { id: 'innst',      navn: 'Innstillinger', tittel: 'Innstillinger', konto: true },
-  { id: 'tilgang',    navn: 'Hvem har tilgang', tittel: 'Hvem har tilgang', konto: true }
+  { id: 'innst',      navn: 'Innstillinger', tittel: 'Innstillinger', konto: true }
 ];
 const erKontoskjerm = id => SKJERMER.some(s => s.id === id && s.konto);
 const ANTALL_STEG = SKJERMER.filter(s => s.steg).length;
@@ -833,7 +832,7 @@ function renderInner() {
   fornyPlan();
   const r = regn(S);
   const K = kjede(S, r, S.ferdigMs != null ? S.ferdigMs : standardFerdig());
-  if (S.skjerm === 'tilgang' && !(typeof Sky !== 'undefined' && Sky.erAdmin())) S.skjerm = 'innst';
+  if (S.skjerm === 'tilgang') S.skjerm = 'innst';   // skjermen fantes før; en enhet kan ha den lagret
   const sk = SKJERMER.find(s => s.id === S.skjerm) || SKJERMER[0];
 
   const toppBarn = [h('div', { class: 'topp-rad' },
@@ -866,7 +865,7 @@ function renderInner() {
   const fokusN = aktiv && aktiv.dataset ? aktiv.dataset.fokus : null;
   const caret = aktiv && aktiv.selectionStart != null ? aktiv.selectionStart : null;
 
-  const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, innst: tegnInnstillinger, tilgang: tegnTilgang, oppslag: tegnOppslag }[S.skjerm];
+  const tegner = { brodet: tegnBrodet, deigen: tegnDeigen, forferment: tegnForferment, autolyse: tegnAutolyse, tid: tegnTid, prosess: tegnProsess, logg: tegnLogg, innst: tegnInnstillinger, oppslag: tegnOppslag }[S.skjerm];
   const skjerm = tegner(r, K);
   delIKolonner(skjerm);
   if (nySkjerm) skjerm.classList.add('ny-skjerm');
@@ -952,13 +951,11 @@ function kontobilde(plass) {
   }
   return h('span', { class: 'kontobilde', 'aria-hidden': 'true' }, forbokstav || ikonSvg('person'), k.img);
 }
-const nyeSoknader = () => ((folk.data && folk.data.venter) || []).filter(p => !p.avslatt).length;
 function tegnKontoknapp() {
-  const n = nyeSoknader();
-  return h('button', { class: 'kontoknapp', id: 'kontoknapp', 'aria-label': 'Konto og innstillinger' + (n ? ', ' + antall(n, 'ny søknad', 'nye søknader') : ''),
+  return h('button', { class: 'kontoknapp', id: 'kontoknapp', 'aria-label': 'Konto og innstillinger',
     'aria-haspopup': 'true', 'aria-expanded': _kontoAapen ? 'true' : 'false',
     onClick: () => { _kontoAapen = !_kontoAapen; render(); if (_kontoAapen) byId('kontomeny').querySelector('button').focus({ preventScroll: true }); } },
-    kontobilde('topp'), n ? h('span', { class: 'kontoprikk' }) : null);
+    kontobilde('topp'));
 }
 /* Ett trykk bytter mellom lyst og mørkt. «Som enheten» velges i Innstillinger. */
 function toppknapper() {
@@ -980,14 +977,14 @@ function lukkKontomeny(fokus) {
 function tegnKontomeny() {
   const gml = byId('kontomeny'), knapp = byId('kontoknapp');
   if (!_kontoAapen || !knapp) { _kontoAapen = false; if (gml) gml.remove(); return; }
-  const b = (typeof Sky !== 'undefined' && Sky.bruker()) || null, n = nyeSoknader();
+  const b = (typeof Sky !== 'undefined' && Sky.bruker()) || null;
   const rad = (navn, under, gjor) => h('button', { class: 'km-rad', onClick: gjor }, h('span', null, navn, under ? h('small', null, under) : null));
   const til = id => () => { _kontoAapen = false; if (S.skjerm === id) render(); else bytt(id); };
   const meny = h('div', { class: 'km-panel' + (gml ? ' staar' : ''), role: 'group', 'aria-label': 'Konto og innstillinger' },
     b ? h('div', { class: 'km-hode' }, kontobilde('meny'), h('div', null, h('b', null, b.navn || b.email), b.navn ? h('span', null, b.email) : null)) : null,
     rad('Bakelogg', S.loggListe.length ? antall(S.loggListe.length, 'bak', 'bak') : null, til('logg')),
     rad('Innstillinger', null, til('innst')),
-    b && Sky.erAdmin() ? rad('Hvem har tilgang', n ? antall(n, 'ny søknad', 'nye søknader') : null, til('tilgang')) : null,
+    b && Sky.erAdmin() ? rad('Hvem har tilgang', 'Styres på forgeas.no', () => { location.href = ADMIN; }) : null,
     rad('Personvern', null, () => { location.href = 'personvern.html'; }),
     rad('Vilkår', null, () => { location.href = 'vilkar.html'; }),
     b ? rad('Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);
@@ -1027,7 +1024,6 @@ function tegnInnstillinger() {
   wrap.appendChild(tegnAppVersjon());
   return wrap;
 }
-function tegnTilgang() { return h('div', null, h('div', { class: 'kort' }, tegnFolk())); }
 
 /* ---------- Tilbakeknappen ----------
    På Android lukket den appen, fordi appen aldri la noe i historikken: den er
@@ -1043,7 +1039,6 @@ function bytt(id) {
   if (id === S.skjerm) return;
   _nullstillScroll = true; _kontoAapen = false;
   if (!erKontoskjerm(S.skjerm)) _forrige = S.skjerm;
-  if (id === 'tilgang') hentFolk();
   if (id === 'prosess') S.aktivSteg = 0;
   S.skjerm = id; lagre(); render();
   if (!_hopperTilbake) {
@@ -5385,7 +5380,6 @@ function oppslagOrdliste() {
 /* Skjemaene er lokale i modulen (ikke i S), så passordet til den gamle kontoen
    aldri havner i localStorage eller i en sikkerhetskopi. */
 const skyForm = { feil: null, jobber: false, utFeil: null, synker: false };
-const folk = { data: null, epost: '', feil: null, jobber: false };
 let _harHentetNed = false;
 
 function googleMerke() {
@@ -5586,48 +5580,12 @@ function blobTilData(blob) {
   return new Promise((ok, nei) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = nei; l.readAsDataURL(blob); });
 }
 
-/* ---------- Hvem har tilgang (bare for den som styrer appen) ---------- */
-async function hentFolk() { folk.data = await Sky.hentTilganger(); folk.feil = folk.data.feil || null; render(); }
-/* E-posten om en ny søknad lenker til #tilgang. Lista åpnes når det er klart at det er den som styrer appen som er innlogget. */
-async function visTilgang() {
-  if (location.hash !== '#tilgang' || !Sky.erAdmin()) return;
-  try { history.replaceState({ skjerm: 'tilgang' }, '', location.pathname + location.search); } catch (e) {}
-  bytt('tilgang');
-  await hentFolk();
-  const rad = document.querySelector('.folk');
-  if (rad) rad.scrollIntoView({ block: 'center' });
-}
-async function folkGjor(jobb) {
-  folk.jobber = true; folk.feil = null; render();
-  const svar = await jobb();
-  folk.jobber = false;
-  if (svar.feil) { folk.feil = svar.feil; render(); return false; }
-  await hentFolk(); return true;
-}
-function tegnFolk() {
-  const w = h('div');
-  const d = folk.data;
-  if (!d) { w.appendChild(h('div', { class: 'hjelpetekst' }, venter('Henter …'))); return w; }
-  const laas = folk.jobber ? '' : null;
-  (d.venter || []).filter(p => !p.avslatt).forEach(p => w.appendChild(h('div', { class: 'folk' },
-    h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, p.epost + ' vil inn')),
-    h('button', { class: 'btn btn-primary', disabled: laas, onClick: () => folkGjor(() => Sky.giTilgang(p.epost, p.navn, p.id)) }, 'Slipp inn'),
-    h('button', { class: 'btn', 'data-hold': '', disabled: laas, onClick: () => folkGjor(() => Sky.avslaa(p.id)) }, 'Avslå'))));
-  (d.godkjente || []).forEach(p => w.appendChild(h('div', { class: 'folk' },
-    h('div', { class: 'hvem' }, h('b', null, p.navn || p.epost), h('span', null, (p.navn ? p.epost + ' · ' : '') + (p.admin ? 'styrer appen' : 'kan bruke appen'))),
-    p.admin ? null : h('button', { class: 'btn', 'data-hold': '', disabled: laas, 'aria-label': 'Fjern ' + (p.navn || p.epost), onClick: () => folkGjor(() => Sky.fjernTilgang(p.epost)) }, 'Fjern'))));
-  if ((d.godkjente || []).some(p => !p.admin)) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Hold «Fjern» inne for å ta bort tilgangen. Personen mister den med en gang. Bakene slettes ikke, og er der hvis personen slipper inn igjen.'));
-  w.appendChild(h('form', { style: 'display:flex;gap:8px;margin-top:8px', onsubmit: async e => { e.preventDefault(); if (await folkGjor(() => Sky.giTilgang(folk.epost))) { folk.epost = ''; render(); } } },
-    h('input', { class: 'sok', style: 'flex:1;margin:0;min-width:0', type: 'email', 'aria-label': 'Google-adressen til den du vil slippe inn', placeholder: 'navn@gmail.com', 'data-fokus': 'folkEpost',
-      value: folk.epost, oninput: e => { folk.epost = e.target.value; } }),
-    h('button', { class: 'btn', type: 'submit', disabled: laas }, 'Legg til')));
-  w.appendChild(h('div', { class: 'hjelpetekst' }, 'Hver person har sin egen logg. Ingen ser bakene til andre.'));
-  const beholdt = (d.venter || []).filter(p => p.beholdt), slettes = (d.venter || []).filter(p => p.avslatt && !p.beholdt);
-  if (slettes.length) w.appendChild(h('div', { class: 'hjelpetekst' }, slettes.length + ' avslått. Kontoen slettes i løpet av noen minutter.'));
-  if (beholdt.length) w.appendChild(h('div', { class: 'hjelpetekst' }, 'Avslått, men har bak fra før, så kontoen er ikke slettet: ' + beholdt.map(p => p.epost).join(', ')));
-  if (folk.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, folk.feil));
-  return w;
-}
+/* ---------- Hvem har tilgang ----------
+   Styres for alle appene i Admin på forgeas.no. Eldre e-poster lenker til #tilgang her. */
+const ADMIN = 'https://forgeas.no/#admin';
+const tilAdmin = () => { if (location.hash === '#tilgang') location.replace(ADMIN); };
+tilAdmin();
+addEventListener('hashchange', tilAdmin);
 
 /* ---------- Nylig slettet ---------- */
 function gjenopprettBak(x) {
@@ -6498,16 +6456,12 @@ function initTimere() {
 
 /* ---------- Start ---------- */
 if (typeof Sky !== 'undefined' && Sky.klar()) {
-  let folkFor = null;               // prikken på kontobildet: søknadene hentes én gang per innlogging, og når appen hentes fram
   let synkFor = null;
   Sky.paaEndring(() => {
     const hvem = naaKonto();
     if (hvem !== synkFor) { synkFor = hvem; _harHentetNed = false; _synkOk = false; taOverEnheten(hvem); }
-    slippInn(); render(); if (Sky.bruker()) synkVedInnlogging(); visTilgang();
-    const styrer = Sky.erAdmin() ? Sky.bruker().id : null;
-    if (styrer !== folkFor) { folkFor = styrer; folk.data = null; if (styrer) hentFolk(); }
+    slippInn(); render(); if (Sky.bruker()) synkVedInnlogging();
   });
-  addEventListener('hashchange', visTilgang);
   Sky.paaForeldet(() => { _harHentetNed = false; synkVedInnlogging(); });
   /* Hentes appen fram igjen, sjekkes skyen på nytt.
      Uten dette skjedde nedhentingen bare ved oppstart, og en enhet som lå åpen
@@ -6519,7 +6473,6 @@ if (typeof Sky !== 'undefined' && Sky.klar()) {
     if (!Sky.bruker()) { Sky.sjekkTilgang(true); return; }
     _harHentetNed = false;
     synkVedInnlogging();
-    if (Sky.erAdmin() && !folk.jobber && !skriver()) hentFolk();
   };
   document.addEventListener('visibilitychange', hentFram);
   addEventListener('online', hentFram);

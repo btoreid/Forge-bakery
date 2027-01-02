@@ -159,32 +159,6 @@ async function trekk() {
 }
 async function proevIgjen() { sisteFeil = null; await sjekkTilgang(); }
 const erAdmin = () => !!(bruker() && tilgang.admin);
-async function hentTilganger() {
-  if (!erAdmin()) return { feil: 'Bare den som styrer appen kan se dette.' };
-  try {
-    const [t, f] = await Promise.all([F.getDocs(F.collection(db, 'tilgang')), F.getDocs(F.collection(db, 'foresporsler'))]);
-    const godkjente = t.docs.map(d => ({ epost: d.id, navn: d.data().navn || '', admin: d.data().admin === true }));
-    const har = new Set(godkjente.map(g => g.epost));
-    return { godkjente, venter: f.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => !har.has(x.epost)) };
-  } catch (e) { return { feil: norsk(e) }; }
-}
-async function giTilgang(epost, navn, sporsmalId) {
-  const id = epostId(epost);
-  if (!/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(id)) return { feil: 'Skriv en gyldig e-postadresse.' };
-  try {
-    await F.setDoc(F.doc(db, 'tilgang', id), { admin: false, navn: String(navn || '').slice(0, 100), lagt: Date.now() });
-    if (sporsmalId) await F.deleteDoc(F.doc(db, 'foresporsler', sporsmalId)).catch(() => {});
-    return {};
-  } catch (e) { return { feil: norsk(e) }; }
-}
-/* Kontoen og søknaden slettes av skriptet på eierens konto, innen noen minutter. */
-async function avslaa(sporsmalId) {
-  try { await F.setDoc(F.doc(db, 'foresporsler', sporsmalId), { avslatt: true }, { merge: true }); return {}; } catch (e) { return { feil: norsk(e) }; }
-}
-/* Dataene til personen røres ikke: får hen tilgang igjen, er alt der. */
-async function fjernTilgang(epost) {
-  try { await F.deleteDoc(F.doc(db, 'tilgang', epostId(epost))); return {}; } catch (e) { return { feil: norsk(e) }; }
-}
 
 /* ---------- Slette kontoen ----------
    Reglene krever en fersk innlogging (10 minutter), så verken et feiltrykk
@@ -539,7 +513,6 @@ window.Sky = {
   paaEndring: cb => lyttere.push(cb), paaForeldet: cb => foreldetLyttere.push(cb),
   loggInnGoogle, loggUt, slettKonto,
   avSegSelv: () => !!inn && inn.avSegSelv,   // kom rett inn uten å trykke: da sendes ingen forespørsel av seg selv
-  hentTilganger, giTilgang, avslaa, fjernTilgang,
   kanPublisere: erAdmin, hentKalibreringer, lagreKalibrering,
   sjekkTilgang, hentNed, harNytt, lagreOpp, skyvNaa, slettede, ryddSlettede,
   lastOppBilde, lastNedBilde, slettBilder,

@@ -157,9 +157,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('gjest leser ikke andres bilder', (await fetch('http://127.0.0.1:9199/v0/b/' + PRO + '.appspot.com/o/' + encodeURIComponent('brukere/' + sti) + '?alt=media', { headers: { Authorization: 'Firebase ' + tG } })).status === 403);
 
   console.log('— Slippe inn og stenge ute —');
-  await a.goto('about:blank'); await a.goto(B + '#tilgang');
-  ok('lenka i e-posten åpner lista', !!await vent(() => a.locator('.folk:has-text("gjest@test.no") button:has-text("Slipp inn")').isVisible()));
-  await a.click('button:has-text("Slipp inn")');
+  /* Styres i Admin på forgeas.no. Her gjøres det samme direkte, med eierens egne rettigheter. */
+  await a.route('https://forgeas.no/**', x => x.fulfill({ contentType: 'text/html', body: 'Admin' }));
+  await meny(a, 'Hvem har tilgang');
+  ok('«Hvem har tilgang» går til Admin på forgeas.no', !!await vent(() => a.url() === 'https://forgeas.no/#admin'));
+  await a.goto(B + '#tilgang').catch(() => {});
+  ok('den gamle lenka også', !!await vent(() => a.url() === 'https://forgeas.no/#admin'));
+  await a.goto(B);
+  const gi = { admin: { booleanValue: false }, navn: { stringValue: '' }, lagt: { integerValue: '1' } };
+  ok('eieren kan slippe inn', await kall(tA, 'PATCH', 'tilgang/gjest@test.no', gi) === 200 && await kall(tA, 'DELETE', soknad) === 200);
   await vent(async () => (await liste('tilgang')).length === 2);
   ok('den som venter, slippes inn uten å gjøre noe', !!await vent(() => g.locator('button:has-text("Hopp over")').count(), 30000));
   ok('nye brukere får ikke se importen fra den gamle appen', await g.locator('text=den gamle appen').count() === 0);
@@ -167,7 +173,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   ok('gjesten er inne', !!await vent(() => g.locator('#bunnmeny > button').count().then(n => n === 7)));
   ok('med egen, tom logg', await S(g, () => __FB.S.loggListe.length) === 0);
   ok('gjesten styrer ikke tilgangen', await S(g, () => Sky.erAdmin()) === false);
-  await a.click('.folk:has-text("gjest@test.no") button:has-text("Fjern")', { delay: 1500 });
+  await kall(tA, 'DELETE', 'tilgang/gjest@test.no');
   ok('tilgangen er fjernet', !!await vent(async () => (await liste('tilgang')).length === 1));
   await g.reload();
   ok('og gjesten er ute igjen', !!await vent(() => g.locator('text=bare for inviterte').count()));
@@ -235,9 +241,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   console.log('— Avslag, og sletting før godkjenning —');
   const soker = async id => { const p = await enhet(); await trykkInn(p, id); await p.waitForSelector('text=Forespørselen er sendt fra ' + id); await vent(async () => (await liste('foresporsler')).some(d => d.fields.epost.stringValue === id + '@test.no')); return p; };
   const av = await soker('avslag'), an = await soker('angrer');
-  await a.goto('about:blank'); await a.goto(B + '#tilgang');
-  await a.click('.folk:has-text("avslag@test.no") button:has-text("Avslå")', { delay: 1500 });
-  ok('avslaget er merket, og kontoen venter på sletting', !!await vent(() => a.locator('text=1 avslått').count()));
+  const avs = (await liste('foresporsler')).find(d => d.fields.epost.stringValue === 'avslag@test.no');
+  ok('eieren kan avslå', await kall(await token(a), 'PATCH', 'foresporsler/' + avs.name.split('/').pop() + '?updateMask.fieldPaths=avslatt', { avslatt: { booleanValue: true } }) === 200);
   await fram(av);
   ok('søkeren får vite det', !!await vent(() => av.locator('text=Du fikk ikke tilgang').count()));
   await bilde(an, 'venter'); await bilde(av, 'nei');
@@ -340,7 +345,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   await ro(d);
   await S(d, () => { Sky.lagreOpp = () => {}; __FB.S.hyd = 83; __FB.S.loggListe = __FB.S.loggListe.concat([{ id: 'b1000000000022', laget: 1000000000022, endret: Date.now(), navn: 'Ikke sendt', kar: 5, dato: '2.1.2026', grov: '0', hyd: '70', loft: 80, dose: '1', bilder: [], konto: Sky.bruker().id }]); __FB.oppdater(); });
   await d.reload({ waitUntil: 'commit' }).catch(() => {});
-  await d.waitForSelector('#bunnmeny button'); 
+  await d.waitForSelector('#bunnmeny button');
   ok('usendte endringer sendes ved neste oppstart', !!await vent(async () => (await innstAv(kari)).hyd === 83 && (await liste('brukere/' + kari + '/bak')).length === 2));
   await ro(d); await S(d, () => { Sky.lagreOpp = () => {}; __FB.S.hyd = 85; __FB.S.loggListe = __FB.S.loggListe.map(x => x.navn === 'Ikke sendt' ? { ...x, notat: 'usendt', endret: Date.now() + 1000 } : x); __FB.oppdater(); });
   await inne(d, 'ola');

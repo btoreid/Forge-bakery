@@ -7,6 +7,11 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 02.01.2027: Tilgang styres på forgeas.no
+
+Siden «Hvem har tilgang» er fjernet. Menyvalget og gamle lenker til `#tilgang` går til Admin på forgeas.no, som gjelder alle appene. Reglene i Firestore er ikke endret.
+Den felles innloggingen venter nå et kvarter i stedet for tre minutter (`verktoy/dor.js`, kopiert fra forgeas).
+
 ## 02.01.2027: Hold inne for å slette
 
 Knapper som sletter noe, må holdes inne i 1,2 sekunder. Klikk og dobbeltklikk gjør ingenting. Gjelder bak, bilder, brød i loggen, kontoen, «Fjern» og «Avslå» under tilgang, og «Start på nytt».

@@ -134,7 +134,6 @@ input[type=range] { accent-color: var(--color-accent); }
 .velgerplass .f-apper > svg { padding: 7px; border: 1px solid var(--color-kant); background: var(--flate); }
 .kontobilde { position: relative; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 999px; overflow: hidden; display: grid; place-items: center; background: var(--gull); color: #111; font-weight: 800; font-size: 16px; box-shadow: 0 0 0 1px var(--color-kant); }
 .kontobilde img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.kontoprikk { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 999px; background: var(--color-danger); border: 2px solid var(--color-bg); }
 #kontomeny { position: absolute; inset: 0; z-index: 60; }
 .km-panel { position: absolute; width: min(340px, calc(100% - 20px)); max-height: 80%; overflow-y: auto; box-sizing: border-box; padding: 8px; background: var(--flate); border: 1px solid var(--color-kant); border-radius: 14px; animation: menyNed .2s var(--kurve); }
 .km-panel.staar { animation: none; }
@@ -1140,7 +1139,7 @@ body:has(> .side) { background: var(--bg); }
   #telefon > .bunnmeny:empty { display: none; }
 
   .topp { grid-area: topp; padding: 16px 32px 12px; }
-  .innhold.s-logg > div:not(.spalter), .innhold.s-tilgang > div { max-width: 860px; }
+  .innhold.s-logg > div:not(.spalter) { max-width: 860px; }
   .topp h1 { font-size: 1.6rem; }
   .innhold { grid-area: innhold; padding: 24px 32px 32px; }
   .bunnlinje { grid-area: bunn; }

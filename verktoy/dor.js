@@ -4,7 +4,7 @@
 // Tom adresse slår det av. Som app på Hjem-skjermen på iPhone er det alltid av, for der deles ikke lageret med forgeas.no.
 export function dor(adresse) {
   const paa = !!adresse && !navigator.standalone, vent = ms => new Promise(r => setTimeout(r, ms)), feil = (t, code) => Object.assign(Error(t), { code });
-  let kapsel, oppe = false, nr = 0, avbryt = () => {};
+  let kapsel, oppe = false, nr = 0, fra = 0, vindu, avbryt = () => {};
   const aapne = () => kapsel ||= new Promise(ok => { const r = Object.assign(document.createElement('iframe'), { src: adresse + '/bro.html', title: 'Innlogging', hidden: true, tabIndex: -1 }); r.onload = () => ok(r); document.body.append(r); });
   async function spor(hva, ms) {
     const til = Date.now() + ms, r = await Promise.race([aapne(), vent(ms)]); if (!r) return null;
@@ -22,9 +22,12 @@ export function dor(adresse) {
     async stille() { if (!paa || !navigator.onLine) return null; const b = await spor({}, 2500); return b && b.laget > ut() ? b.token : null; },
     // Åpner vinduet. Må kalles rett fra et klikk, og bare når `oppe` er true.
     hent() {
-      const fra = Date.now(); avbryt(); if (!open(adresse + '/inn.html', 'forgeinn', 'popup,width=480,height=720')) throw feil('Nettleseren stoppet vinduet', 'auth/popup-blocked');
+      const start = Date.now(); avbryt(); try { vindu?.close(); } catch { /* Google kan ha kuttet forbindelsen til vinduet */ }
+      vindu = open(adresse + '/inn.html', '_blank', 'popup,width=480,height=720'); if (!vindu) throw feil('Nettleseren stoppet vinduet', 'auth/popup-blocked');
+      fra ||= start; // Blir man ferdig i vinduet fra et tidligere trykk, gjelder det også.
       return new Promise((ok, nei) => { let av = false; avbryt = () => { av = true; nei(feil('Nytt forsøk', 'auth/cancelled-popup-request')); };
-        (async () => { while (!av && Date.now() - fra < 18e4) { await vent(500); const b = await spor({}, 2000); if (!av && b && b.laget >= fra) { av = true; return ok(b.token); } } if (!av) nei(feil('Ingen svar', 'auth/popup-closed-by-user')); })(); });
+        // Like lenge som beviset lever. Den som må finne passord og kode først, bruker ofte flere minutter, og på telefonen står appen stille imens.
+        (async () => { while (!av && Date.now() - start < 9e5) { await vent(500); const b = await spor({}, 2000); if (!av && b && b.laget >= fra) { av = true; return ok(b.token); } } if (!av) nei(feil('Ingen svar', 'auth/popup-closed-by-user')); })(); });
     },
     // Ved utlogging og når kontoen slettes, før siden lastes på nytt.
     async glem() { if (!paa) return; try { localStorage.dorut = Date.now(); } catch { /* uten lager er det ingenting å huske */ } await spor({ glem: true }, 1500); }
