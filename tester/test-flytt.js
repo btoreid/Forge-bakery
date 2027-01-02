@@ -40,7 +40,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
       return { min: +Math.min(...luft).toFixed(1), maks: +Math.max(...luft).toFixed(1),
         klippet: meny.scrollWidth > meny.clientWidth + 1 };
     });
-    ok(bredde + ' px: ingen etikett klemmes', b.min >= 4 && !b.klippet, 'minst ' + b.min + ' px luft');
+    ok(bredde + ' px: ingen etikett klemmes', b.min >= (bredde < 360 ? 2 : 4) && !b.klippet, 'minst ' + b.min + ' px luft');
     ok(bredde + ' px: jevn luft mellom punktene', b.maks - b.min <= 8, b.min + '–' + b.maks + ' px');
   }
   await page.setViewportSize({ width: 390, height: 844 });

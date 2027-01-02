@@ -288,10 +288,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR
   const eierFoer = (await liste('brukere/' + uid + '/bak')).length;
   await valg(k); await k.click('button:has-text("Slett kontoen")');
   await S(k, () => { Sky._testBekreft = async () => { throw { code: 'auth/popup-closed-by-user' }; }; });
-  await k.click('button:has-text("Slett alt")'); await k.waitForTimeout(500);
-  ok('avbrutt bekreftelse sletter ingenting', (await liste('brukere/' + kUid + '/bak')).length === 2 && await k.locator('button:has-text("Slett alt")').count() === 1);
+  await k.click('.btn-fare'); await k.waitForTimeout(500);
+  ok('avbrutt bekreftelse sletter ingenting', (await liste('brukere/' + kUid + '/bak')).length === 2 && await k.locator('.btn-fare').count() === 1);
   await S(k, () => { Sky._testBekreft = () => Sky._testInnlogging('kunde', 'kunde@test.no', 'Kunde'); });
-  await k.click('button:has-text("Slett alt")');
+  await k.click('.btn-fare');
   ok('kunden får bekreftet slettingen', !!await vent(() => k.locator('text=Kontoen og alt innholdet er slettet').count()), await k.locator('body').innerText().then(t => t.slice(-400)));
   ok('bakene, innstillingene og tilgangen er borte', !(await liste('brukere/' + kUid + '/bak')).length && !await dok('brukere/' + kUid) && !await dok('tilgang/kunde@test.no'));
   ok('bildet er borte', await kBilde() === 404);

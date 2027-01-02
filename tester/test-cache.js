@@ -64,15 +64,14 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
     ok('appen laster uten nett', await page.locator('#bunnmeny > button').count() === 7);
     await ctx.setOffline(false);
 
-    console.log('— Versjonsvisning i Oppslag —');
+    console.log('— Versjonsvisning i Innstillinger —');
     await page.reload();
     await page.waitForTimeout(900);
-    await page.click('#bunnmeny button:has-text("Oppslag")');
+    await page.click('#kontoknapp'); await page.click('.km-rad:has-text("Innstillinger")');
     await page.waitForTimeout(400);
     const opp = await page.locator('.innhold').innerText();
-    ok('viser denne appversjonen', /Denne appversjonen/.test(opp));
+    ok('viser versjonen, uten kodereferanse', /Versjon fra|Utviklingsversjon/.test(opp) && !/\b[0-9a-f]{7}\b/.test(opp));
     ok('har oppdateringsknapp', await page.locator('button:has-text("Se etter oppdatering")').count() === 1);
-    ok('sier at cache ikke må tømmes', /aldri måtte tømme cachen/.test(opp));
     await page.screenshot({ path: __dirname + '/skjermbilder/cache-versjon.png' });
   } finally {
     fs.writeFileSync(FIL, original);   // alltid legg tilbake, uansett utfall

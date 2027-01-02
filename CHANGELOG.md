@@ -7,6 +7,20 @@ Les `STATUS.md` først for gjeldende tilstand og åpne punkter.
 
 ---
 
+## 02.01.2027: Gamle planer fornyes, og appen følger de felles valgene
+
+**Planen.** Et lagret ferdigtidspunkt ble stående for alltid, så «Start nå» kunne vise forrige ukes plan. `fornyPlan` i
+`js/app-v2.js` flytter en plan som er over (klar for mer enn seks timer siden) til nå, eller til samme klokkeslett på neste
+mulige dag. Det teller ikke som en endring ved synk. Er steg huket av, røres planen ikke: da står «Gammel plan» øverst.
+Knappen sier når bakingen startet, når det ikke er nå.
+
+**Felles utseende.** Valgte kort, brikker og aktiv menyrad har svak gul flate og kant i mørk gull, uten grønn eller svart.
+Kontomenyen er ren tekst i fast rekkefølge. Ingen sprett i bevegelsene. Opplysningsbokser har nøytral kant.
+Installering, versjon og oppdatering ligger i Innstillinger. De gamle skriftene er fjernet.
+
+**Lesbarhet.** Ingen tekst under 12 px. Grafen i kortene tegnes i kortets egen bredde (`.graf-flate`, `_tegn`), så teksten ikke krymper.
+Test: `tester/test-plan.js`.
+
 ## 01.01.2027 — Samme vei inn som på forgeas.no, og invitasjon med lenke
 
 Forsiden, ventesiden og svaret ser ut som på forgeas.no (`helSide`, `tegnVenter` i `js/app-v2.js`). Forespørselen sendes når man logger inn.

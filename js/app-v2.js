@@ -453,9 +453,6 @@ function ikonSvg(name) {
     innst: () => { P('M4 7h9'); P('M19 7h1'); C(16, 7, 2.5); P('M4 17h1'); P('M11 17h9'); C(8, 17, 2.5); },
     tilgang: () => { C(9, 8, 3.5); P('M2.5 20a6.5 6.5 0 0 1 13 0'); P('M16 4.8a3.5 3.5 0 0 1 0 6.4'); P('M18.5 14.5a6.5 6.5 0 0 1 3 5.5'); },
     person: () => { C(12, 8, 4); P('M4.5 20.5a7.5 7.5 0 0 1 15 0'); },
-    apper: () => { P('M4 4h6v6H4z'); P('M14 4h6v6h-6z'); P('M4 14h6v6H4z'); P('M14 14h6v6h-6z'); },
-    vern: () => { P('M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z'); },
-    ut: () => { P('M10 4H5v16h5'); P('M15 8l4 4-4 4'); P('M19 12H9'); },
     hake: () => { P('m5 12.8 4.6 4.6L19 8'); },
     pil: () => { P('m6 9 6 6 6-6'); },
     morgen: () => { P('M3 19h18'); P('M7 15a5 5 0 0 1 10 0'); P('M12 3v4'); P('m9.5 5.2 2.5-2.4 2.5 2.4'); P('m4.5 9.5 1.6 1.4'); P('m19.5 9.5-1.6 1.4'); },
@@ -780,7 +777,7 @@ function tegnTekstvalg() {
     h('div', { class: 'tv-rad' }, knapp('A−', 'Mindre tekst', n - 1), h('span', { role: 'status' }, _tekst + ' %'), knapp('A+', 'Større tekst', n + 1)));
 }
 /* Chrome og Edge melder fra når appen kan installeres. På telefonen lar vi
-   nettleseren spørre selv; på PC er knappen lettere å finne i menyen. */
+   nettleseren spørre selv; på PC ligger knappen i Innstillinger. */
 let _installer = null;
 window.addEventListener('beforeinstallprompt', e => {
   if (!erPC.matches) return;
@@ -790,7 +787,7 @@ window.addEventListener('appinstalled', () => { _installer = null; render(); });
 function tegnInstaller() {
   if (!_installer || !erPC.matches) return null;
   return h('div', { class: 'installer' },
-    h('button', { class: 'btn btn-primary btn-full', onClick: async () => {
+    h('button', { class: 'btn btn-full', onClick: async () => {
       const e = _installer; _installer = null;
       try { await e.prompt(); await e.userChoice; } catch (x) {}
       render();
@@ -830,6 +827,7 @@ function renderInner() {
     return;
   }
   document.body.classList.remove('hel');
+  fornyPlan();
   const r = regn(S);
   const K = kjede(S, r, S.ferdigMs != null ? S.ferdigMs : standardFerdig());
   if (S.skjerm === 'tilgang' && !(typeof Sky !== 'undefined' && Sky.erAdmin())) S.skjerm = 'innst';
@@ -838,26 +836,30 @@ function renderInner() {
   const toppBarn = [h('div', { class: 'topp-rad' },
     sk.konto ? h('button', { class: 'topp-tilbake', 'aria-label': 'Tilbake', onClick: () => bytt(_forrige) }, ikonSvg('pil')) : null,
     h('h1', null,
-      sk.steg ? h('span', { class: 'steg-tall' }, sk.steg + ' av ' + ANTALL_STEG) : null,
+      sk.steg ? h('span', { class: 'steg-tall' }, sk.steg, h('i', null, ' av '), h('i', { class: 'strek' }, '/'), ANTALL_STEG) : null,
       sk.tittel),
-    erPC.matches ? null : tegnKontoknapp())];
+    erPC.matches ? null : toppknapper())];
   /* Full lagring skal aldri feile i stillhet: banneret står til en lagring
      lykkes igjen (flagget nullstilles i lagre()). */
   if (_lagringFull) toppBarn.push(h('div', { class: 'varsel fare', style: 'margin-top:8px' },
     h('b', null, 'Lagringen er full. '),
     'Endringer lagres ikke lenger på denne enheten. Slett noen loggbilder, eller last ned en sikkerhetskopi (kontobildet → Innstillinger → Sikkerhetskopi) og rydd — så virker lagringen igjen.'));
+  if (_melding) toppBarn.push(h('div', { class: 'info-boks gammel-plan', role: 'alert' }, h('span', null, _melding), h('button', { class: 'btn', onClick: () => visMelding(null) }, 'Lukk')));
+  if (!sk.konto && planErGammel(K)) toppBarn.push(h('div', { class: 'info-boks gammel-plan', role: 'status' },
+    h('span', null, h('b', null, 'Gammel plan. '), 'Denne bakingen startet ' + ukedagLang(K.start.getTime()).toLowerCase() + ' ' + datoKort(K.start.getTime())),
+    h('button', { class: 'btn', onClick: () => { S.stegKvitt = {}; S.varselPlan = false; fornyPlan(); oppdater(); } }, 'Ny plan, fjern avhukingene')));
   // Aktiv timer bindes til topplinja, så den er synlig uansett hvilken skjerm
   // man står på — og alarmen kan skrus av herfra.
   const tt = tegnTopplinjeTimer();
   if (tt) toppBarn.push(tt);
-  const paaBildet = document.activeElement && document.activeElement.id === 'kontoknapp';
+  const paaToppen = document.activeElement && /^(konto|tema)knapp$/.test(document.activeElement.id) ? document.activeElement.id : null;
   byId('topp').replaceChildren(...toppBarn);
   /* På PC-en står kontobildet på samme sted på alle skjermer, også der
      deigregnskapet ligger til høyre. */
-  const pcKnapp = document.querySelector('#telefon > .kontoknapp');
+  const pcKnapp = document.querySelector('#telefon > .toppknapper');
   if (pcKnapp) pcKnapp.remove();
-  if (erPC.matches) byId('telefon').appendChild(tegnKontoknapp());
-  if (paaBildet) byId('kontoknapp').focus();
+  if (erPC.matches) byId('telefon').appendChild(toppknapper());
+  if (paaToppen) byId(paaToppen).focus();
   settTidslinje(erPC.matches ? tegnTidslinje(K) : null);
 
   // Bevar scroll (teknisk #1) og fokus/markør (teknisk #2) over re-render.
@@ -923,8 +925,10 @@ function renderInner() {
   byId('bunnmeny').replaceChildren(...SKJERMER.filter(s => !s.konto).map(s =>
     h('button', { class: s.id === S.skjerm ? 'paa' : '', 'aria-current': s.id === S.skjerm ? 'page' : null, onClick: () => bytt(s.id) },
       h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(s.id)), s.navn)));
-  [tegnInstaller(), tegnTekstvalg()].forEach(e => { if (e) byId('bunnmeny').appendChild(e); });
+  const tekstvalg = tegnTekstvalg();
+  if (tekstvalg) byId('bunnmeny').appendChild(tekstvalg);
   tegnKontomeny();
+  tegnGrafer();
   merkEndringer();
 }
 
@@ -953,6 +957,14 @@ function tegnKontoknapp() {
     onClick: () => { _kontoAapen = !_kontoAapen; render(); if (_kontoAapen) byId('kontomeny').querySelector('button').focus({ preventScroll: true }); } },
     kontobilde('topp'), n ? h('span', { class: 'kontoprikk' }) : null);
 }
+/* Ett trykk bytter mellom lyst og mørkt. «Som enheten» velges i Innstillinger. */
+function toppknapper() {
+  const mork = document.documentElement.dataset.tema === 'mork';
+  return h('div', { class: 'toppknapper' },
+    h('button', { class: 'temaknapp', id: 'temaknapp', 'aria-label': mork ? 'Bytt til lys visning' : 'Bytt til mørk visning', onClick: () => { Tema.velg(mork ? 'lys' : 'mork'); render(); } },
+      h('span', { 'aria-hidden': 'true' }, ikonSvg(mork ? 'dag' : 'natt'))),
+    tegnKontoknapp());
+}
 function lukkKontomeny(fokus) {
   if (!_kontoAapen) return;
   _kontoAapen = false; render();
@@ -962,17 +974,17 @@ function tegnKontomeny() {
   const gml = byId('kontomeny'), knapp = byId('kontoknapp');
   if (!_kontoAapen || !knapp) { _kontoAapen = false; if (gml) gml.remove(); return; }
   const b = (typeof Sky !== 'undefined' && Sky.bruker()) || null, n = nyeSoknader();
-  const rad = (ikon, navn, under, gjor) => h('button', { class: 'km-rad', onClick: gjor },
-    h('span', { class: 'ikon', 'aria-hidden': 'true' }, ikonSvg(ikon)), h('span', null, navn, under ? h('small', null, under) : null));
+  const rad = (navn, under, gjor) => h('button', { class: 'km-rad', onClick: gjor }, h('span', null, navn, under ? h('small', null, under) : null));
   const til = id => () => { _kontoAapen = false; if (S.skjerm === id) render(); else bytt(id); };
   const meny = h('div', { class: 'km-panel' + (gml ? ' staar' : ''), role: 'group', 'aria-label': 'Konto og innstillinger' },
     b ? h('div', { class: 'km-hode' }, kontobilde('meny'), h('div', null, h('b', null, b.navn || b.email), b.navn ? h('span', null, b.email) : null)) : null,
-    rad('logg', 'Bakelogg', S.loggListe.length ? antall(S.loggListe.length, 'bak', 'bak') : null, til('logg')),
-    rad('innst', 'Innstillinger', null, til('innst')),
-    b && Sky.erAdmin() ? rad('tilgang', 'Hvem har tilgang', n ? antall(n, 'ny søknad', 'nye søknader') : null, til('tilgang')) : null,
-    b ? rad('apper', 'Flere apper', null, () => { location.href = 'https://forgeas.no/'; }) : null,
-    rad('vern', 'Personvern', null, () => { location.href = 'personvern.html'; }),
-    b ? rad('ut', 'Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);
+    rad('Bakelogg', S.loggListe.length ? antall(S.loggListe.length, 'bak', 'bak') : null, til('logg')),
+    rad('Innstillinger', null, til('innst')),
+    b && Sky.erAdmin() ? rad('Hvem har tilgang', n ? antall(n, 'ny søknad', 'nye søknader') : null, til('tilgang')) : null,
+    b ? rad('Flere apper', null, () => { location.href = 'https://forgeas.no/'; }) : null,
+    rad('Personvern', null, () => { location.href = 'personvern.html'; }),
+    rad('Vilkår', null, () => { location.href = 'vilkar.html'; }),
+    b ? rad('Logg ut', null, () => { _kontoAapen = false; render(); loggUtTrygt(); }) : null);
   const r = knapp.getBoundingClientRect(), t = byId('telefon').getBoundingClientRect();
   meny.style.top = (r.bottom - t.top + 6) + 'px'; meny.style.right = Math.max(10, t.right - r.right) + 'px';
   const lag = h('div', { id: 'kontomeny', onClick: e => { if (e.target.id === 'kontomeny') lukkKontomeny(); } }, meny);
@@ -992,19 +1004,18 @@ function tegnInnstillinger() {
       ? 'Skjermen slukner ikke mens appen er framme.'
       : 'Skjermen holdes bare på når du følger prosessen eller en timer går.', _holdSkjerm, () => settHoldSkjerm(!_holdSkjerm)));
     if (_holdSkjerm && _wakeFeil) baking.appendChild(h('div', { class: 'varsel', role: 'status' }, 'Enheten tillot det ikke akkurat nå. Strømsparing kan være årsaken.'));
-    baking.appendChild(h('div', { class: 'hjelpetekst' }, 'Gjelder denne enheten.'));
   } else baking.appendChild(h('div', { class: 'hjelpetekst' }, 'Denne nettleseren kan ikke holde skjermen på. Endre det i innstillingene på enheten.'));
   const utseende = kort('Utseende', null);
   utseende.appendChild(h('div', { class: 'temavalg', role: 'group', 'aria-label': 'Utseende' },
     [['', 'Som enheten'], ['lys', 'Lyst'], ['mork', 'Mørkt']].map(([t, navn]) =>
       h('button', { type: 'button', 'aria-pressed': Tema.valgt() === t ? 'true' : 'false', onClick: () => { Tema.velg(t); render(); } }, navn))));
-  utseende.appendChild(h('div', { class: 'hjelpetekst' }, 'Gjelder denne enheten.'));
   wrap.appendChild(utseende);
   wrap.appendChild(baking);
   const konto = tegnKonto();
   if (konto) wrap.appendChild(konto);
   nySpalte(wrap);
   wrap.appendChild(tegnBackup());
+  wrap.appendChild(tegnAppVersjon());
   return wrap;
 }
 function tegnTilgang() { return h('div', null, h('div', { class: 'kort' }, tegnFolk())); }
@@ -1055,6 +1066,35 @@ function oppdater() { lagre(); render(); }
 function standardFerdig() {
   const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(17, 0, 0, 0);
   return d.getTime();
+}
+
+/* ---------- En plan som er over ----------
+   Et ferdigtidspunkt som er lagret, blir stående til noen endrer det. Uten
+   dette viste «Start nå» forrige ukes plan. Seks timer etter at brødet skulle
+   vært klart regnes planen som over. Er det huket av steg, eller går en timer,
+   røres den ikke: da sier toppen at planen er gammel i stedet. */
+const bakIGang = () => Object.keys(S.stegKvitt || {}).length > 0 || (S.timere || []).some(t => !t.ringt);
+const planErOver = K => S.ferdigMs != null && S.ferdigMs + (K.kjolT + 6) * 3600000 < Date.now();
+const planErGammel = K => planErOver(K) && bakIGang();
+let _autoStart = null;   // «Start nå» som er fornyet av seg selv, følger klokka til noen rører planen
+function fornyPlan() {
+  if (S.ferdigMs == null || bakIGang()) return;
+  const K = naaKjede(), naa = Date.now();
+  const folger = S.tidModus === 'start' && S.ferdigMs === _autoStart && S.skjerm !== 'prosess' && naa - K.start.getTime() > 60000;
+  if (!folger && !planErOver(K)) return;
+  const urort = dataAvtrykk(S) === _sisteAvtrykk;
+  if (S.tidModus === 'start') S.ferdigMs = _autoStart = naa + K.tilOvnenT * 3600000;
+  else {
+    // Samme klokkeslett som før, på første dag der starten ikke alt har vært.
+    const start = S.tidModus === 'vindu' && S.vinduStart != null ? S.vinduStart : K.start.getTime();
+    const dager = Math.ceil((naa - start) / 86400000);
+    const flytt = ms => { const d = new Date(ms); d.setDate(d.getDate() + dager); return d.getTime(); };
+    S.ferdigMs = flytt(S.ferdigMs);
+    if (S.vinduStart != null) S.vinduStart = flytt(S.vinduStart);
+  }
+  S.varselPlan = false;
+  // Ikke en endring brukeren har gjort: den skal ikke vinne over en annen enhet.
+  if (urort) _sisteAvtrykk = dataAvtrykk(S);
 }
 
 /* EGENDEFINERT VINDU: du sier når du KAN starte og når det MÅ være ferdig, så
@@ -2770,6 +2810,13 @@ function tegnTid(r, K) {
   const wrap = h('div');
   const ferdigMs = S.ferdigMs != null ? S.ferdigMs : standardFerdig();
 
+  /* «Start nå» er bare nå når det trykkes. Etterpå sier knappen når starten er. */
+  const startAvvik = S.tidModus === 'start' ? Date.now() - K.start.getTime() : 0, startErNaa = Math.abs(startAvvik) < 10 * 60000;
+  const startNavn = startErNaa ? 'Start nå' : (startAvvik > 0 ? 'Startet ' : 'Start ') + ukedagKort(K.start.getTime()).toUpperCase() + ' ' + klHM(K.start.getTime());
+  const startNaaTrykk = () => {
+    if (S.tidModus === 'vindu') { settVindu(Date.now(), ferdigMs); return; }
+    S.tidModus = 'start'; S.ferdigMs = Date.now() + K.tilOvnenT * 3600000; oppdater();
+  };
   // Ferdig/Start-veksler + tidsstepper
   const kort1 = h('div', { class: 'kort' });
   kort1.appendChild(h('div', { class: 'toggle2' },
@@ -2783,10 +2830,7 @@ function tegnTid(r, K) {
     // I EGENDEFINERT VINDU er ferdig-tidspunktet brukerens harde grense og skal
     // ALDRI flyttes av en nå-knapp: der betyr «Start nå» at vinduet begynner nå,
     // og appen refitter planen innenfor samme ferdig (Bjørn 01.08).
-    h('button', { class: S.tidModus === 'start' ? 'paa' : '', onClick: () => {
-      if (S.tidModus === 'vindu') { settVindu(Date.now(), ferdigMs); return; }
-      S.tidModus = 'start'; S.ferdigMs = Date.now() + K.tilOvnenT * 3600000; oppdater();
-    } }, 'Start nå')));
+    h('button', { class: S.tidModus === 'start' ? 'paa' : '', onClick: startNaaTrykk }, startNavn)));
   const erStart = S.tidModus === 'start';
   const startMs = K.start.getTime();
   const visMs = erStart ? startMs : ferdigMs;
@@ -2796,6 +2840,7 @@ function tegnTid(r, K) {
       h('div', { class: 'kl' }, klHM(visMs)),
       h('div', { class: 'note' }, erStart ? 'her setter du deigen i gang' : 'ut av ovnen')),
     h('button', { onClick: () => flyttFerdig(60) }, '+')));
+  if (erStart && !startErNaa && !bakIGang()) kort1.appendChild(h('button', { class: 'btn btn-full', style: 'margin-top:10px', onClick: startNaaTrykk }, 'Sett starten til nå'));
   // Direkte valg av dato og klokkeslett for ferdig — ±-knappene er for
   // finjustering, ikke for å flytte seg tre døgn fram.
   if (!erStart && S.tidModus !== 'vindu') kort1.appendChild(h('div', { style: 'margin-top:10px' },
@@ -2872,7 +2917,7 @@ function tegnTid(r, K) {
        FULL bredde under teksten. I raden sto de klemt ved siden av den og
        presset kortet bredere enn skjermen (Bjørns skjermbilde 01.08). */
     const egen = h('div', { class: 'valgkort plan-valg' + (vinduPaa ? ' paa' : ''), style: 'flex-direction:column;align-items:stretch' });
-    egen.appendChild(h('button', { style: 'all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;padding:14px 16px',
+    egen.appendChild(h('button', { style: 'all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;padding:0',
       onClick: () => { if (vinduPaa) return; S.tidModus = 'vindu'; settVindu(startNaa, ferdigMs); } },
       h('div', { class: 'plankort' },
         h('div', { style: 'flex:1;min-width:0' },
@@ -2883,7 +2928,7 @@ function tegnTid(r, K) {
     if (vinduPaa) {
       const res = tilpassVindu(startNaa, ferdigMs);
       const flex = (res.trinn && res.flexIdx != null) ? res.trinn[res.flexIdx] : null;
-      const det = h('div', { style: 'padding:0 16px 14px' },
+      const det = h('div', { style: 'padding:12px 0 0' },
         h('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px' },
           h('div', { class: 'felt-label' }, 'Tidligst jeg kan starte'),
           // «Nå»: det vanligste svaret på «når kan du starte?» fortjener én
@@ -3239,9 +3284,10 @@ function maskinInfoPanel(r) {
 function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   const NS = 'http://www.w3.org/2000/svg';
   // `stor` = fullskjerm: { W, H, form }. Flere enheter i bredden, samme skriftstørrelse.
-  const W = stor ? stor.W : 360, H = stor ? stor.H : 210;
-  const form = stor ? stor.form : S.form;
-  const pad = stor ? { l: 40, r: 48, t: 30, b: 24 } : { l: 30, r: 30, t: 30, b: 30 };
+  // I kortet er én enhet én piksel ved vanlig tekststørrelse, så teksten blir aldri under 12.
+  const W = stor.W, H = stor.H, f = stor.smal ? 12 : 9.5, tegnB = f * .56;
+  const form = stor.form;
+  const pad = stor.smal ? { l: 32, r: 38, t: 56, b: 22 } : { l: 40, r: 48, t: 46, b: 24 };
   const iW = W - pad.l - pad.r, iH = H - pad.t - pad.b;
   const trinn = r.planTrinn || [];
   const totalT = pts[pts.length - 1].t || 1;
@@ -3280,7 +3326,22 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const n = v => v.toFixed(1);
   let s = '';
-  let sistLabelX = -Infinity;   // kollisjonsvern for fasebånd-etikettene
+  /* Navn og tid over hvert bånd. Får navnet ikke plass, prøves den korte
+     utgaven, og ellers hoppes det over: båndet og aksen sier det samme. */
+  let sistHoyre = -Infinity;
+  const baandNavn = (x0, x1, fullt, under) => {
+    const bredde = t => Math.max(t.length * 1.06, under.length) * tegnB, kort = String(fullt).split(/[,·(]/)[0].trim();
+    for (const navn of [String(fullt), kort]) {
+      const b = bredde(navn);
+      if (b > Math.max(x1 - x0, 0) + (navn === kort ? 24 : 0)) continue;
+      const midt = Math.min(Math.max((x0 + x1) / 2, b / 2), W - b / 2);
+      if (midt - b / 2 < sistHoyre + 6) continue;
+      s += `<text x="${n(midt)}" y="${n(f)}" fill="var(--color-neutral-700)" font-size="${f}" font-weight="700" text-anchor="middle">${esc(navn)}</text>`;
+      s += `<text x="${n(midt)}" y="${n(f * 2.15)}" fill="var(--color-neutral-500)" font-size="${f}" text-anchor="middle">${esc(under)}</text>`;
+      sistHoyre = midt + b / 2;
+      return;
+    }
+  };
 
   // Forfermenten i grafen: skravert bånd med navn, temperaturkurve (venstre
   // akse) OG dens egen modningskurve (høyre akse, 0–100 % av dens ferdige
@@ -3294,12 +3355,7 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
     const kaldFf = ff.temp <= 12;
     s += `<rect x="${n(X(tMin))}" y="${pad.t}" width="${n(X(ffSlutt) - X(tMin))}" height="${iH}" fill="${kaldFf ? 'var(--color-accent-2-500)' : 'var(--color-accent-500)'}" opacity="0.09"/>`;
     s += `<line x1="${n(X(ffSlutt))}" y1="${pad.t}" x2="${n(X(ffSlutt))}" y2="${pad.t + iH}" stroke="var(--color-neutral-300)" stroke-dasharray="3 3"/>`;
-    if (X(ffSlutt) - X(tMin) > 42) {
-      const midt = (X(tMin) + X(ffSlutt)) / 2;
-      s += `<text x="${n(midt)}" y="${pad.t - 15}" fill="var(--color-neutral-700)" font-size="9.5" font-weight="700" text-anchor="middle">${esc(r.ffT ? r.ffT.navn : 'Forferment')}</text>`;
-      s += `<text x="${n(midt)}" y="${pad.t - 5}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="middle">${fmt(ffTimer, ffTimer < 10 ? 1 : 0)} t · ${fmt(ff.temp, 0)}°</text>`;
-      sistLabelX = midt;
-    }
+    baandNavn(X(tMin), X(ffSlutt), r.ffT ? r.ffT.navn : 'Forferment', `${fmt(ffTimer, ffTimer < 10 ? 1 : 0)} t · ${fmt(ff.temp, 0)}°`);
     // Temperaturbanen: blandes varm (mikstemp), står evt. romTid timer varmt,
     // og kjøles så mot skapet — samme modell som kjølebanen i motoren.
     const masse = ((ff.mel || 0) + (ff.vann || 0)) / 1000;
@@ -3344,30 +3400,20 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   }
 
   // Fasebånd med navn, tid og temperatur — kald heving (≤12 °C) i grønt, varm i terrakotta.
-  // Etikettene kolliderte da forfermenten kom inn på aksen og gjorde hvert bånd
-  // smalere: lange navn («Kaldheving, utbakt i kurv») fløt inn i naboens. Derfor
-  // kortes navnet ved komma på smale bånd, og en etikett hoppes helt over hvis
-  // senteret ligger nærmere forrige tegnede etikett enn 62 px.
   let acc = 0;
   trinn.forEach((tr, i) => {
     const x0 = X(acc), x1 = X(acc + (tr.timer || 0)), br = x1 - x0;
     const kald = tr.miljo <= 12;
     s += `<rect x="${n(x0)}" y="${pad.t}" width="${n(br)}" height="${iH}" fill="${kald ? 'var(--color-accent-2-500)' : 'var(--color-accent-500)'}" opacity="${i % 2 ? 0.06 : 0.11}"/>`;
     if (i > 0) s += `<line x1="${n(x0)}" y1="${pad.t}" x2="${n(x0)}" y2="${pad.t + iH}" stroke="var(--color-neutral-300)" stroke-dasharray="3 3"/>`;
-    const midt = (x0 + x1) / 2;
-    if (br > 42 && midt - sistLabelX > 62) {
-      const fullt = trinnNavn(tr, form), navn = br < 110 ? String(fullt).split(/[,·(]/)[0].trim() : fullt;
-      s += `<text x="${n(midt)}" y="${pad.t - 15}" fill="var(--color-neutral-700)" font-size="9.5" font-weight="700" text-anchor="middle">${esc(navn)}</text>`;
-      s += `<text x="${n(midt)}" y="${pad.t - 5}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="middle">${fmt(tr.timer, tr.timer < 10 ? 1 : 0)} t · ${fmt(tr.miljo, 0)}°</text>`;
-      sistLabelX = midt;
-    }
+    baandNavn(x0, x1, trinnNavn(tr, form), `${fmt(tr.timer, tr.timer < 10 ? 1 : 0)} t · ${fmt(tr.miljo, 0)}°`);
     acc += tr.timer || 0;
   });
 
   // Vannrett rutenett + temperaturakse (venstre).
   for (let v = 0; v <= tempMax; v += 10) {
     s += `<line x1="${pad.l}" y1="${n(Yt(v))}" x2="${pad.l + iW}" y2="${n(Yt(v))}" stroke="var(--color-neutral-200)"/>`;
-    s += `<text x="${pad.l - 5}" y="${n(Yt(v) + 3)}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="end">${v}°</text>`;
+    s += `<text x="${pad.l - 5}" y="${n(Yt(v) + f * .35)}" fill="var(--color-neutral-500)" font-size="${f}" text-anchor="end">${v}°</text>`;
   }
   // Gjæringsakse (høyre): 0 / 50 / 100 %.
   //
@@ -3377,7 +3423,7 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   // sluttverdi), og taket ligger på samme høyde som «30°»-linja i rutenettet.
   // Leser man den mot venstre akse, ser det ut som deigen når 30 °C mens den
   // står i kjøleskapet. Fargen knytter hvert tall til riktig kurve.
-  [0, 50, 100].forEach(p => s += `<text x="${pad.l + iW + 5}" y="${n(Yd(p / 100) + 3)}" fill="var(--color-accent-2-700)" font-weight="700" font-size="8.5">${p}%</text>`);
+  [0, 50, 100].forEach(p => s += `<text x="${pad.l + iW + 5}" y="${n(Yd(p / 100) + f * .35)}" fill="var(--color-accent-2-700)" font-weight="700" font-size="${f}">${p}%</text>`);
 
   // Eltingen: smal på en lang tidslinje, derfor kraftig farge og minst 4 enheter bred.
   if (elt) {
@@ -3409,8 +3455,8 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   if (halv) {
     s += `<line x1="${n(X(halv.t))}" y1="${pad.t}" x2="${n(X(halv.t))}" y2="${pad.t + iH}" stroke="var(--color-accent-2-700)" stroke-width="1" stroke-dasharray="2 3"/>`;
     s += `<circle cx="${n(X(halv.t))}" cy="${n(Yd(0.5))}" r="3.4" fill="var(--color-accent-2-700)"/>`;
-    const ank = X(halv.t) > pad.l + iW - 88 ? 'end' : 'start', dx = ank === 'end' ? -6 : 6;
-    s += `<text x="${n(X(halv.t) + dx)}" y="${n(Yd(0.5) - 6)}" fill="var(--color-accent-2-700)" font-size="8.5" font-weight="700" text-anchor="${ank}">halvveis ${klAv(halv.t)}</text>`;
+    const ank = X(halv.t) > pad.l + iW - 14 * tegnB - 12 ? 'end' : 'start', dx = ank === 'end' ? -6 : 6;
+    s += `<text x="${n(X(halv.t) + dx)}" y="${n(Yd(0.5) - 6)}" fill="var(--color-accent-2-700)" font-size="${f}" font-weight="700" stroke="var(--flate)" stroke-width="3" paint-order="stroke" text-anchor="${ank}">halvveis ${klAv(halv.t)}</text>`;
   }
 
   // «Nå»-markør — bare når prosessen er startet OG vi står inne i vinduet
@@ -3419,38 +3465,38 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
   if (visNaa && naaT > tMin + 0.02 && naaT < totalT) {
     s += `<line x1="${n(X(naaT))}" y1="${pad.t - 2}" x2="${n(X(naaT))}" y2="${pad.t + iH}" stroke="var(--color-danger)" stroke-width="1.4"/>`;
     s += `<circle cx="${n(X(naaT))}" cy="${pad.t - 2}" r="2.6" fill="var(--color-danger)"/>`;
-    s += `<text x="${n(X(naaT))}" y="${pad.t - 20}" fill="var(--color-danger)" font-size="8.5" font-weight="800" text-anchor="middle">nå</text>`;
+    s += `<text x="${n(X(naaT))}" y="${pad.t - 7}" fill="var(--color-danger)" font-size="${f}" font-weight="800" text-anchor="middle">nå</text>`;
   }
 
   // X-akse med klokkeslett — fra prosessens FAKTISKE start (forfermenten om den
   // er med), så aksen viser de samme klokkeslettene som planen over.
   s += `<line x1="${pad.l}" y1="${pad.t + iH}" x2="${pad.l + iW}" y2="${pad.t + iH}" stroke="var(--color-neutral-400)"/>`;
-  const steg = stor ? [1, 2, 3, 4, 6, 8, 12].find(v => span / v * 48 <= iW) || 24
-    : span <= 8 ? 2 : span <= 18 ? 4 : span <= 30 ? 6 : 8;
+  const steg = [1, 2, 3, 4, 6, 8, 12].find(v => span / v * 48 <= iW) || 24;
   for (let t = tMin; t <= totalT + 0.01; t += steg) {
     s += `<line x1="${n(X(t))}" y1="${pad.t + iH}" x2="${n(X(t))}" y2="${pad.t + iH + 4}" stroke="var(--color-neutral-400)"/>`;
-    s += `<text x="${n(X(t))}" y="${pad.t + iH + 15}" fill="var(--color-neutral-500)" font-size="8.5" text-anchor="middle">${klAv(t)}</text>`;
+    s += `<text x="${n(X(t))}" y="${pad.t + iH + f + 5}" fill="var(--color-neutral-500)" font-size="${f}" text-anchor="middle">${klAv(t)}</text>`;
   }
   // Aksetitler. «gjæring» og ikke «gjær»: tallet er hvor stor andel av hele
   // planens gjæring som er unnagjort, ikke en mengde gjær og ikke en temperatur.
-  s += `<text x="${pad.l - 5}" y="${pad.t - 6}" fill="var(--color-neutral-600)" font-weight="700" font-size="8" text-anchor="end">°C deig</text>`;
-  s += `<text x="${pad.l + iW + 5}" y="${pad.t - 6}" fill="var(--color-accent-2-700)" font-weight="700" font-size="8">% gjæring</text>`;
+  s += `<text x="0" y="${n(pad.t - f)}" fill="var(--color-neutral-600)" font-weight="700" font-size="${f}">°C deig</text>`;
+  s += `<text x="${W}" y="${n(pad.t - f)}" fill="var(--color-accent-2-700)" font-weight="700" font-size="${f}" text-anchor="end">% gjæring</text>`;
 
   // Eltemerket tegnes til slutt, så ingen kurve går over teksten.
   if (elt) {
-    const tekst = 'Elting ' + klAv(elt.fra) + '–' + klAv(elt.til), b = tekst.length * 4.7 + 10;
+    const tekst = 'Elting ' + klAv(elt.fra) + '–' + klAv(elt.til), b = tekst.length * tegnB + 12;
     const midt = (X(elt.fra) + X(elt.til)) / 2;
     const x = Math.min(Math.max(midt - b / 2, pad.l), pad.l + iW - b);
-    s += `<rect x="${n(x)}" y="${pad.t + 2}" width="${n(b)}" height="13" rx="6.5" fill="var(--gull)"/>`;
-    s += `<text x="${n(x + b / 2)}" y="${pad.t + 11.5}" fill="#111" font-size="8.5" font-weight="800" text-anchor="middle">${tekst}</text>`;
+    s += `<rect x="${n(x)}" y="${pad.t + 2}" width="${n(b)}" height="${n(f + 5)}" rx="${n((f + 5) / 2)}" fill="var(--gull)"/>`;
+    s += `<text x="${n(x + b / 2)}" y="${n(pad.t + f + 2.5)}" fill="#111" font-size="${f}" font-weight="800" text-anchor="middle">${tekst}</text>`;
   }
 
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   svg.setAttribute('width', '100%');
+  if (stor.smal) svg.setAttribute('height', '100%');
   svg.setAttribute('style', 'display:block;overflow:visible');
   svg.innerHTML = s;
-  if (stor) svg._avles = enhetX => {
+  if (!stor.smal) svg._avles = enhetX => {
     const t = Math.min(totalT, Math.max(tMin, tMin + (enhetX - pad.l) / iW * span));
     const steget = (K || []).filter(x => timerFraBulk(x) <= t + 1e-6).pop();
     const p = t >= 0 ? pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a) : null;
@@ -3468,6 +3514,8 @@ function gjaeringsGraf(pts, r, bulkStart, visNaa, K, stor) {
    telefon som holdes stående ligger grafen på tvers, så den får hele lengden:
    appen er låst til stående, og snur seg ikke selv når telefonen snus. */
 let _graf = null;   // { args, form, tilbake }
+const _grafMaaler = typeof ResizeObserver === 'function' ? new ResizeObserver(l => l.forEach(x => x.target._tegn())) : null;
+const tegnGrafer = () => document.querySelectorAll('.graf-flate').forEach(e => e._tegn());
 function grafMedKnapp(tittel, ...args) {
   const form = S.form;
   const apne = e => {
@@ -3478,9 +3526,18 @@ function grafMedKnapp(tittel, ...args) {
     tegnGrafStor();
     byId('grafstor').querySelector('.gs-lukk').focus();
   };
+  // Tegnes når bredden er kjent. Høyden er fast, så siden flytter seg ikke.
+  const flate = h('div', { class: 'graf-flate', onClick: apne });
+  flate._tegn = () => {
+    const k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, W = Math.round(flate.clientWidth / k), H = Math.round(flate.clientHeight / k);
+    if (!W || flate._mal === W + 'x' + H) return;
+    flate._mal = W + 'x' + H;
+    flate.replaceChildren(gjaeringsGraf(...args, { W, H, form, smal: true }));
+  };
+  if (_grafMaaler) _grafMaaler.observe(flate);
   const knapp = h('button', { class: 'graf-knapp', 'aria-label': 'Vis grafen i fullskjerm', onClick: apne }, ikonSvg('fullskjerm'), 'Fullskjerm');
   return [h('div', { class: 'graf-hode' }, tittel, knapp),
-    h('div', { class: 'graf-flate', onClick: apne }, gjaeringsGraf(...args))];
+    flate];
 }
 function lukkGraf() { if (history.state && history.state.graf) history.back(); else fjernGraf(); }
 function fjernGraf() {
@@ -4901,6 +4958,9 @@ function slettSkyBilde(x) {
 /* Skaler ned og lever et data-URL. Felles for alle bildeveiene (baket, per
    brød, redigering) — grensa og kvotevernet skal ikke kunne drifte fra
    hverandre. `ferdig` kalles kun når bildet faktisk fikk plass. */
+/* Kort beskjed øverst i appen, til den lukkes. */
+let _melding = null;
+function visMelding(t) { _melding = t; render(); }
 function skalerBilde(fil, ferdig) {
   if (!fil) return;
   const les = new FileReader();
@@ -4928,12 +4988,12 @@ function skalerBilde(fil, ferdig) {
       let data = lagJpeg(1280, 0.8);
       if (brukt + data.length > 3000000) data = lagJpeg(640, 0.7);
       if (brukt + data.length > 4200000) {
-        alert('Det er ikke plass til flere bilder før de som venter, er lastet opp. Koble til nett og trykk «Synk nå» under Innstillinger.');
+        visMelding('Det er ikke plass til flere bilder før de som venter, er lastet opp. Koble til nett og trykk «Synk nå» under Innstillinger.');
         return;
       }
       ferdig(data);
     };
-    img.onerror = () => alert('Bildet lot seg ikke åpne. Prøv et JPEG- eller PNG-bilde.');
+    img.onerror = () => visMelding('Bildet lot seg ikke åpne. Prøv et JPEG- eller PNG-bilde.');
     img.src = les.result;
   };
   les.readAsDataURL(fil);
@@ -5119,20 +5179,15 @@ function tegnOppslag(r) {
     h('span', { class: 'rad-pil' }, '›'))));
   wrap.appendChild(h('div', { class: 'varsel', style: 'margin-top:12px' },
     'Fagstoffet ligger her, ikke i veien for bakingen. Der et valg har en konsekvens, står forklaringen som ⓘ rett ved valget — ikke som en lenke hit.'));
-  wrap.appendChild(tegnAppVersjon());
   return wrap;
 }
 /* Hvilken versjon kjører jeg? Stempelet settes ved utlegging (verktoy/bygg.js). */
 function tegnAppVersjon() {
-  const v = window.FB_VERSJON;
-  const naar = v ? klDato(v.tid) + ' · ' + v.commit : 'Utviklingsversjon';
-  const boks = h('div', { style: 'margin-top:14px;padding:12px 14px;border-radius:var(--radius-md);background:var(--color-neutral-100)' },
-    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);font-weight:700' }, 'Denne appversjonen'),
-    h('div', { style: 'font-size:.8rem;margin-top:2px;font-variant-numeric:tabular-nums' }, naar),
-    h('div', { style: 'font-size:.76rem;color:var(--color-neutral-600);margin-top:6px;line-height:1.45' },
-      'Appen henter siste versjon selv hver gang du åpner den med nett — du skal aldri måtte tømme cachen.'));
-  boks.appendChild(h('button', { class: 'btn', style: 'margin-top:10px;width:100%;font-size:.8rem', onClick: seEtterOppdatering },
-    'Se etter oppdatering nå'));
+  const v = window.FB_VERSJON, boks = kort('Appen', null);
+  const installer = tegnInstaller();
+  if (installer) boks.appendChild(installer);
+  boks.appendChild(h('button', { class: 'btn btn-full', onClick: seEtterOppdatering }, 'Se etter oppdatering'));
+  boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, v ? 'Versjon fra ' + klDato(v.tid) + '. Appen oppdaterer seg selv når du åpner den med nett.' : 'Utviklingsversjon'));
   return boks;
 }
 async function seEtterOppdatering(e) {
@@ -5361,7 +5416,7 @@ function tegnKonto() {
     h('button', { class: 'btn', disabled: skyForm.synker ? '' : null, onClick: synkNaa }, skyForm.synker ? venter('Synker …') : 'Synk nå')));
   if (skyForm.utFeil) boks.appendChild(h('div', { class: 'varsel fare', role: 'alert' },
     h('b', null, 'Du er fortsatt innlogget. '),
-    'Loggen kom ikke opp i skyen, så ingenting er fjernet. ' + skyForm.utFeil));
+    'Loggen ble ikke lagret, så ingenting er fjernet. ' + skyForm.utFeil));
   boks.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' },
     'Når du logger ut, forsvinner bakeloggen fra skjermen på denne enheten. Den hentes ned igjen når du logger inn.'));
   if (!Sky.erAdmin()) boks.appendChild(tegnSlettKonto());
@@ -5391,12 +5446,12 @@ function tegnSlettKonto() {
   const w = h('div', null, utfelling('Slett kontoen', slettK.aapen, () => { slettK.aapen = !slettK.aapen; slettK.feil = null; render(); }));
   if (!slettK.aapen) return w;
   w.appendChild(h('div', { class: 'hjelpetekst' },
-    'Alt du har lagret i skyen slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre.'));
+    'Alt du har lagret, slettes: ' + antall(S.loggListe.length, 'bak', 'bak') + ', bildene, favorittene og oppsettet. Det samme gjelder på denne enheten. Du kan ikke angre.'));
   w.appendChild(h('div', { class: 'hjelpetekst', style: 'margin-top:8px' }, 'Vil du ta vare på bakene, last ned en kopi først. Google ber deg bekrefte at det er deg.'));
   if (slettK.feil) w.appendChild(h('div', { class: 'varsel fare', role: 'alert' }, slettK.feil));
   w.appendChild(h('div', { class: 'knapperad' },
-    h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Behold kontoen'),
-    h('button', { class: 'btn btn-fare', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber ? venter(slettK.jobber) : 'Slett alt')));
+    h('button', { class: 'btn', disabled: slettK.jobber ? '' : null, onClick: () => { slettK.aapen = false; render(); } }, 'Avbryt'),
+    h('button', { class: 'btn btn-fare', disabled: slettK.jobber ? '' : null, onClick: slettKontoen }, slettK.jobber ? venter(slettK.jobber) : 'Slett kontoen')));
   return w;
 }
 async function slettKontoen() {
@@ -6423,5 +6478,5 @@ try { history.replaceState({ skjerm: S.skjerm }, ''); } catch (e) {}
 /* Testkroken. `flettLogg` er eksponert fordi den er ren og fordi den er den
    viktigste funksjonen i appen å ha dekket: det er den som gjør at bakeloggen
    ikke kan forsvinne i en synk. */
-window.__FB = { planSomIcs, rensOppskrift, lagDelelenke, S, render, oppdater, flettLogg, oppskriftAvtrykk, tilSky, startTimer, justerTimer, avbrytTimer };
+window.__FB = { planStart: () => naaKjede().start.getTime(), planSomIcs, rensOppskrift, lagDelelenke, S, render, oppdater, flettLogg, oppskriftAvtrykk, tilSky, startTimer, justerTimer, avbrytTimer };
 })();

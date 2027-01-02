@@ -24,7 +24,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e !== und
     await p.click('#kontoknapp');
     const m = await p.evaluate(() => { const r = document.querySelector('.km-panel').getBoundingClientRect(); return { v: r.left, h: innerWidth - r.right, b: innerHeight - r.bottom, rader: [...document.querySelectorAll('.km-rad')].map(e => e.innerText) }; });
     ok('menyen er innenfor skjermen', m.v >= 0 && m.h >= 0 && m.b >= 0, m);
-    ok('bakelogg, innstillinger og personvern', m.rader.join() === 'Bakelogg,Innstillinger,Personvern', m.rader);
+    ok('bakelogg, innstillinger og personvern', m.rader.join() === 'Bakelogg,Innstillinger,Personvern,Vilkår', m.rader);
     await p.keyboard.press('Escape');
     ok('Esc lukker, og fokus er tilbake på bildet', await p.locator('#kontomeny').count() === 0 && await p.evaluate(() => document.activeElement.id === 'kontoknapp'));
     await p.click('#kontoknapp'); await p.mouse.click(5, viewport.height - 5);

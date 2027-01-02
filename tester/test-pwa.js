@@ -28,7 +28,7 @@ const ok = (n, s, e) => { console.log((s ? '  ✓ ' : '  ✗ ') + n + (e ? ' —
   ok('har 512 px-ikon', man.icons.some(i => i.sizes === '512x512' && i.purpose === 'any'));
   ok('har maskable-ikon', man.icons.some(i => (i.purpose || '').includes('maskable')));
   ok('theme_color i manifest og meta', !!man.theme_color &&
-    await page.locator('meta[name=theme-color]').getAttribute('content') === man.theme_color);
+    await page.locator('meta[name=theme-color]').getAttribute('content') === '#ffffff' && man.theme_color === '#0f0f0f');
 
   console.log('— Ikonfilene finnes og er riktig størrelse —');
   for (const i of man.icons) {

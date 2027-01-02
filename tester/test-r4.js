@@ -246,7 +246,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
       // Overskriften ligger i TOPPFELTET nå, ikke som en seksjonstittel i
       // innholdet — stegtallet og tittelen deler én linje for å spare plass.
       overskrift: /hva skal du bake\?/i.test(document.getElementById('topp').textContent),
-      stegTall: /1 av 5/i.test(document.getElementById('topp').textContent),
+      stegTall: /1( av |\/)5/.test(document.getElementById('topp').textContent),
       ingenStart: !/Start fra forvalget/.test(t),
       tegninger: document.querySelectorAll('svg.brodsvg').length,
       infoknapper: document.querySelectorAll('.brodvalg .info-ring').length,
@@ -280,7 +280,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   await page.evaluate(() => { window.__FB.S.skjerm = 'tid'; window.__FB.render(); });
   await page.waitForTimeout(300);
   const graf = await page.evaluate(() => {
-    const svg = document.querySelector('svg[viewBox="0 0 360 210"]');
+    const svg = document.querySelector('.graf-flate svg');
     return svg ? svg.innerHTML : '';
   });
   ok('venstre akse merket som deigtemperatur', /°C deig/.test(graf));
@@ -553,7 +553,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
     S.regnskapAapen = true; FB.oppdater();
     await new Promise(r => setTimeout(r, 200));
     const ark = document.querySelector('.regnskap-ark');
-    return { pilTegn, harGraf: !!(ark && ark.querySelector('svg[viewBox="0 0 360 210"]')),
+    return { pilTegn, harGraf: !!(ark && ark.querySelector('.graf-flate svg')),
       harTittel: !!(ark && /Gjæringen over tid/i.test(ark.textContent)) };
   });
   ok('pila peker oppover når arket er lukket', regnskap.pilTegn === '⌃', regnskap.pilTegn);

@@ -210,7 +210,7 @@ async function slettKonto(si) {
     await F.deleteDoc(F.doc(db, 'tilgang', epostId(u.email)));
     si('Sletter kontoen …');
     await F.deleteUser(u);
-  } catch (e) { return { feil: norsk(e) + ' Ikke alt ble slettet. Prøv igjen.' }; }
+  } catch (e) { return { feil: 'Ikke alt ble slettet. ' + norsk(e) }; }
   try { localStorage.removeItem(TILGANG_LAGER); await caches.delete(BILDECACHE); } catch (e) {}
   return {};
 }
@@ -223,10 +223,11 @@ function norsk(feil) {
   if (/unauthorized-domain/.test(k)) return 'Denne nettadressen er ikke godkjent for innlogging.';
   if (/too-many-requests/.test(k)) return 'For mange forsøk. Vent litt og prøv igjen.';
   if (/network|unavailable|retry-limit|deadline|cancelled$/.test(k) || /failed to fetch|networkerror|load failed/i.test(m) || navigator.onLine === false)
-    return 'Får ikke kontakt med skyen. Alt du gjør, ligger trygt på denne enheten og sendes når du har nett.';
-  if (/permission-denied|unauthorized$|unauthenticated/.test(k)) return 'Skyen slipper deg ikke til akkurat nå. Alt du gjør, ligger trygt på denne enheten.';
-  if (/resource-exhausted|quota/.test(k)) return 'Skyen har nådd dagens grense. Alt du gjør, ligger trygt på denne enheten og sendes senere.';
-  return 'Noe gikk galt mot skyen' + (k ? ' (' + k + ')' : '') + '.';
+    return 'Det gikk ikke. Sjekk nettet og prøv igjen. Alt du gjør, er lagret på denne enheten og sendes når du har nett.';
+  if (/permission-denied|unauthorized$|unauthenticated/.test(k)) return 'Det har du ikke lov til. Alt du gjør, er lagret på denne enheten.';
+  if (/resource-exhausted|quota/.test(k)) return 'Det gikk ikke akkurat nå. Alt du gjør, er lagret på denne enheten og sendes senere.';
+  if (k) console.warn('Forge Bakery:', k);
+  return /^auth\//.test(k) ? 'Innloggingen virket ikke. Prøv igjen.' : 'Det gikk ikke. Prøv igjen.';
 }
 
 /* ---------- Konto ---------- */

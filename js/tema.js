@@ -9,7 +9,7 @@ window.Tema = (() => {
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = t === 'mork' ? '#0f0f0f' : '#ffffff';
   }
-  media.addEventListener('change', bruk);
+  media.addEventListener('change', () => { bruk(); if (window.__FB) window.__FB.render(); });
   bruk();
   return { valgt, velg(t) { try { if (t) localStorage.setItem(NOKKEL, t); else localStorage.removeItem(NOKKEL); } catch (e) {} bruk(); } };
 })();

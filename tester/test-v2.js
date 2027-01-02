@@ -26,7 +26,9 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
   // native hjulet per felt er det som faktisk fungerer på telefon.
   const dato = page.locator('input.dato-inp');
   ok('dato-velger synlig i Ferdig-modus', await dato.count() === 1);
-  await dato.fill('2026-08-02');
+  // Alltid fram i tid: en plan som er over, fornyes av seg selv.
+  const iAar = new Date().getFullYear() + 1;
+  await dato.fill(iAar + '-08-02');
   await dato.dispatchEvent('change');
   await page.waitForTimeout(200);
   ok('klokkeslett-select synlig i Ferdig-modus', await page.locator('select.dato-inp').count() === 1);
@@ -38,7 +40,7 @@ const ok = (navn, sant, ekstra) => { console.log((sant ? '  ✓ ' : '  ✗ ') + 
      klokkeslettet faktisk er DET SOM BLE VALGT, ikke hvordan de er satt sammen. */
   ok('ferdig-oppsummering viser valgt dato', /2\.\s*aug/i.test(ferdigTekst) && /12[:.]30/.test(ferdigTekst),
     ferdigTekst.replace(/\n/g, ' | '));
-  ok('ukedagen står i egen kolonne', /søndag/i.test(ferdigTekst), ferdigTekst.replace(/\n/g, ' | '));
+  ok('ukedagen står i egen kolonne', new RegExp(new Date(iAar, 7, 2).toLocaleDateString('nb-NO', { weekday: 'long' }), 'i').test(ferdigTekst), ferdigTekst.replace(/\n/g, ' | '));
 
   // 2: luft mellom plankortene
   const mb = await page.locator('.plan-valg').first().evaluate(e => getComputedStyle(e).marginBottom);
